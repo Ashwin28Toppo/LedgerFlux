@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 public final class JwtSecuritySupport {
 
-    public static final String DEFAULT_ISSUER = "ledgerflux-user-service";
+    public static final String DEFAULT_ISSUER = "https://auth.ledgerflux.local";
     public static final String CLAIM_EMAIL = "email";
     public static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final int MIN_SECRET_BYTES = 32;

@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
                 "ledgerflux.jwt.secret=ledgerflux-test-jwt-secret-key-at-least-32-bytes",
-                "ledgerflux.jwt.issuer=ledgerflux-user-service"
+                "ledgerflux.jwt.issuer=https://auth.ledgerflux.local"
         }
 )
 class GatewaySecurityTest {

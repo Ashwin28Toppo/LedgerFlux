@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @TestPropertySource(properties = {
         "ledgerflux.jwt.secret=ledgerflux-test-jwt-secret-key-at-least-32-bytes",
-        "ledgerflux.jwt.issuer=ledgerflux-user-service",
+        "ledgerflux.jwt.issuer=https://auth.ledgerflux.local",
         "ledgerflux.jwt.expiration-seconds=3600"
 })
 class UserControllerSecurityTest {
@@ -112,7 +113,7 @@ class UserControllerSecurityTest {
 
     @Test
     void loginReturns401And403ErrorBodies() throws Exception {
-        when(userService.login(any())).thenThrow(new InvalidCredentialsException());
+        doThrow(new InvalidCredentialsException()).when(userService).login(any());
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -122,7 +123,7 @@ class UserControllerSecurityTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("INVALID_CREDENTIALS"));
 
-        when(userService.login(any())).thenThrow(new UserDisabledException());
+        doThrow(new UserDisabledException()).when(userService).login(any());
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

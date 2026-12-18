@@ -46,7 +46,7 @@ spring:
 ledgerflux:
   jwt:
     secret: ${JWT_SECRET}
-    issuer: ${JWT_ISSUER:ledgerflux-user-service}
+    issuer: ${JWT_ISSUER:https://auth.ledgerflux.local}
 
 management:
   endpoints:
