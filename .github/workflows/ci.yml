@@ -1,0 +1,44 @@
+name: LedgerFlux CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (Day 1 Modules)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin) with Maven cache
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Verify Docker availability for Testcontainers
+        run: docker info --format 'Docker Server {{.ServerVersion}} ready'
+
+      - name: Build and test Day 1 modules
+        run: mvn -B -pl ledgerflux-common,user-service,api-gateway -am clean verify
+
+      - name: Upload Surefire test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: |
+            ledgerflux-common/target/surefire-reports/*.xml
+            user-service/target/surefire-reports/*.xml
+            api-gateway/target/surefire-reports/*.xml
+          if-no-files-found: ignore
