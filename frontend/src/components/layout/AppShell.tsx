@@ -1,0 +1,119 @@
+"use client";
+
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { X } from "lucide-react";
+import { AppSidebar } from "@/components/layout/AppSidebar";
+import { TopBar } from "@/components/layout/TopBar";
+import { authApi, userApi } from "@/lib/api-client";
+import type { UserProfileResponse } from "@/lib/types/api";
+
+interface UserContextValue {
+  user: UserProfileResponse | null;
+  loadingUser: boolean;
+  refreshUser: () => Promise<void>;
+}
+
+const UserContext = createContext<UserContextValue>({
+  user: null,
+  loadingUser: true,
+  refreshUser: async () => {},
+});
+
+export function useCurrentUser() {
+  return useContext(UserContext);
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [user, setUser] = useState<UserProfileResponse | null>(null);
+  const [loadingUser, setLoadingUser] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const profile = await userApi.getProfile();
+      setUser(profile);
+    } catch {
+      // 401 is handled by api-client redirect; keep graceful fallback
+    } finally {
+      setLoadingUser(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    userApi
+      .getProfile()
+      .then((profile) => {
+        if (active) setUser(profile);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingUser(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await authApi.logout();
+    } finally {
+      router.push("/login");
+      router.refresh();
+    }
+  };
+
+  return (
+    <UserContext.Provider value={{ user, loadingUser, refreshUser }}>
+      <div className="flex min-h-screen bg-canvas text-primary">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-60">
+          <AppSidebar onLogout={handleLogout} loggingOut={loggingOut} />
+        </aside>
+
+        {/* Mobile Drawer */}
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-black/50"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <div className="relative z-10 flex h-full">
+              <AppSidebar
+                onLogout={handleLogout}
+                loggingOut={loggingOut}
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="ml-2 mt-3 flex h-8 w-8 items-center justify-center rounded-md bg-surface text-primary shadow-sm cursor-pointer"
+                aria-label="Close navigation menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Main Content */}
+        <div className="flex flex-1 flex-col lg:pl-60 min-w-0">
+          <TopBar
+            user={user}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onLogout={handleLogout}
+          />
+          <main className="flex-1 p-4 lg:p-6">
+            <div className="mx-auto max-w-6xl">{children}</div>
+          </main>
+        </div>
+      </div>
+    </UserContext.Provider>
+  );
+}
