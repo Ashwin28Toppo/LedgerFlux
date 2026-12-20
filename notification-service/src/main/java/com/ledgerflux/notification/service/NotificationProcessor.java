@@ -1,15 +1,14 @@
 package com.ledgerflux.notification.service;
 
 import com.ledgerflux.common.event.TransactionEvent;
-import com.ledgerflux.notification.domain.ProcessedEvent;
 import com.ledgerflux.notification.repository.ProcessedEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @Service
 public class NotificationProcessor {
@@ -31,28 +30,22 @@ public class NotificationProcessor {
 
     public boolean process(TransactionEvent event) {
         validateEvent(event);
-        try {
-            Boolean processed = transactionTemplate.execute(status -> {
-                if (processedEventRepository.existsById(event.eventId())) {
-                    return false;
-                }
-                processedEventRepository.saveAndFlush(new ProcessedEvent(
-                        event.eventId(),
-                        event.eventType().name(),
-                        event.transactionId()
-                ));
-                notificationDispatcher.dispatch(event);
-                return true;
-            });
-            return Boolean.TRUE.equals(processed);
-        } catch (DataIntegrityViolationException ex) {
-            if (processedEventRepository.existsById(event.eventId())) {
-                log.info("Duplicate notification event ignored concurrently eventId={} transactionId={}",
+        Boolean processed = transactionTemplate.execute(status -> {
+            int claimed = processedEventRepository.tryClaimEvent(
+                    event.eventId(),
+                    event.eventType().name(),
+                    event.transactionId(),
+                    Instant.now()
+            );
+            if (claimed == 0) {
+                log.info("Duplicate notification event ignored eventId={} transactionId={}",
                         event.eventId(), event.transactionId());
                 return false;
             }
-            throw ex;
-        }
+            notificationDispatcher.dispatch(event);
+            return true;
+        });
+        return Boolean.TRUE.equals(processed);
     }
 
     private static void validateEvent(TransactionEvent event) {
