@@ -14,9 +14,26 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-    fail-on-missing-locations: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:notification-service}
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+ledgerflux:
+  kafka:
+    topics:
+      wallet-transactions: ${WALLET_TRANSACTIONS_TOPIC:wallet.transactions}
+      wallet-transactions-dlt: ${WALLET_TRANSACTIONS_DLT_TOPIC:wallet.transactions.dlt}
+    retry:
+      interval-ms: ${KAFKA_RETRY_INTERVAL_MS:500}
+      max-attempts: ${KAFKA_RETRY_MAX_ATTEMPTS:3}
 
 management:
   endpoints:

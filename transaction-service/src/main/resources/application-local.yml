@@ -1,0 +1,7 @@
+spring:
+  datasource:
+    password: ${DB_PASSWORD:ledgerflux_dev_password_change_me}
+
+ledgerflux:
+  jwt:
+    secret: ${JWT_SECRET:ledgerflux-local-dev-jwt-secret-key-minimum-32-bytes-2026}
