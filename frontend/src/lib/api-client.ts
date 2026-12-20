@@ -2,9 +2,16 @@ import axios, { AxiosError } from "axios";
 import type {
   ApiErrorResponse,
   AuthUser,
+  CreateRecurringScheduleRequest,
+  CreateScheduledTransferRequest,
   CreateWalletRequest,
   DepositRequest,
+  ExecutionAttemptStatus,
+  PagedResponse,
   PagedTransactionResponse,
+  PaymentExecutionResponse,
+  RecurringScheduleResponse,
+  ScheduledTransferResponse,
   TransactionFilterParams,
   TransactionHistoryResponse,
   TransactionResponse,
@@ -47,7 +54,7 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
-function toApiError(err: unknown): LedgerFluxApiError {
+export function toApiError(err: unknown): LedgerFluxApiError {
   if (err instanceof LedgerFluxApiError) {
     return err;
   }
@@ -205,4 +212,77 @@ export const transactionApi = {
 
   getTransaction: (id: string) =>
     request<TransactionHistoryResponse>(() => http.get(`/v1/transactions/${id}`)),
+};
+
+export const scheduledPaymentApi = {
+  create: (payload: CreateScheduledTransferRequest, idempotencyKey: string) =>
+    request<ScheduledTransferResponse>(() =>
+      http.post("/v1/scheduled-transfers", payload, {
+        headers: { "Idempotency-Key": idempotencyKey },
+      })
+    ),
+
+  list: (page = 0, size = 20) =>
+    request<PagedResponse<ScheduledTransferResponse>>(() =>
+      http.get(`/v1/scheduled-transfers?page=${page}&size=${size}`)
+    ),
+
+  get: (id: string) =>
+    request<ScheduledTransferResponse>(() =>
+      http.get(`/v1/scheduled-transfers/${id}`)
+    ),
+
+  cancel: (id: string) =>
+    request<ScheduledTransferResponse>(() =>
+      http.post(`/v1/scheduled-transfers/${id}/cancel`)
+    ),
+};
+
+export const recurringPaymentApi = {
+  create: (payload: CreateRecurringScheduleRequest, idempotencyKey: string) =>
+    request<RecurringScheduleResponse>(() =>
+      http.post("/v1/recurring-payments", payload, {
+        headers: { "Idempotency-Key": idempotencyKey },
+      })
+    ),
+
+  list: (page = 0, size = 20) =>
+    request<PagedResponse<RecurringScheduleResponse>>(() =>
+      http.get(`/v1/recurring-payments?page=${page}&size=${size}`)
+    ),
+
+  get: (id: string) =>
+    request<RecurringScheduleResponse>(() =>
+      http.get(`/v1/recurring-payments/${id}`)
+    ),
+
+  cancel: (id: string) =>
+    request<RecurringScheduleResponse>(() =>
+      http.post(`/v1/recurring-payments/${id}/cancel`)
+    ),
+};
+
+export const paymentExecutionApi = {
+  list: (
+    params: {
+      scheduledTransferId?: string;
+      recurringScheduleId?: string;
+      status?: ExecutionAttemptStatus;
+      page?: number;
+      size?: number;
+    } = {}
+  ) => {
+    const query = new URLSearchParams();
+    if (params.scheduledTransferId)
+      query.set("scheduledTransferId", params.scheduledTransferId);
+    if (params.recurringScheduleId)
+      query.set("recurringScheduleId", params.recurringScheduleId);
+    if (params.status) query.set("status", params.status);
+    if (params.page !== undefined) query.set("page", String(params.page));
+    if (params.size !== undefined) query.set("size", String(params.size));
+    const qs = query.toString();
+    return request<PagedResponse<PaymentExecutionResponse>>(() =>
+      http.get(`/v1/payment-executions${qs ? `?${qs}` : ""}`)
+    );
+  },
 };

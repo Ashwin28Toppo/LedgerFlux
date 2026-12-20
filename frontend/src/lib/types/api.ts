@@ -124,3 +124,113 @@ export interface TransactionFilterParams {
   page?: number;
   size?: number;
 }
+
+export type ScheduledTransferStatus =
+  | "SCHEDULED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type RecurringFrequency = "DAILY" | "WEEKLY" | "MONTHLY";
+
+export type RecurringScheduleStatus = "ACTIVE" | "CANCELLED" | "COMPLETED";
+
+export type PaymentKind = "SCHEDULED_TRANSFER" | "RECURRING_PAYMENT";
+
+export type ExecutionAttemptStatus =
+  | "SCHEDULED"
+  | "PROCESSING"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED";
+
+export interface PagedResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  first: boolean;
+  last: boolean;
+}
+
+export interface CreateScheduledTransferRequest {
+  sourceWalletId: string;
+  targetWalletId: string;
+  amount: string;
+  scheduledAt: string;
+  description?: string;
+}
+
+export interface ScheduledTransferResponse {
+  id: string;
+  userId: string;
+  sourceWalletId: string;
+  targetWalletId: string;
+  amount: string | number;
+  currency: string;
+  description: string | null;
+  scheduledAt: string;
+  status: ScheduledTransferStatus;
+  ledgerTransactionId: string | null;
+  failureCode: string | null;
+  failureReason: string | null;
+  executedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateRecurringScheduleRequest {
+  sourceWalletId: string;
+  targetWalletId: string;
+  amount: string;
+  currency: string;
+  frequency: RecurringFrequency;
+  startAt: string;
+  endAt?: string;
+  description?: string;
+}
+
+export interface RecurringScheduleResponse {
+  id: string;
+  userId: string;
+  sourceWalletId: string;
+  targetWalletId: string;
+  amount: string | number;
+  currency: string;
+  frequency: RecurringFrequency;
+  description: string | null;
+  startAt: string;
+  endAt: string | null;
+  nextExecutionAt: string | null;
+  lastExecutionAt: string | null;
+  occurrenceCount: number;
+  status: RecurringScheduleStatus;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentExecutionResponse {
+  id: string;
+  paymentKind: PaymentKind;
+  scheduledTransferId: string | null;
+  recurringScheduleId: string | null;
+  occurrenceNumber: number;
+  sourceWalletId: string;
+  targetWalletId: string;
+  amount: string | number;
+  currency: string;
+  description: string | null;
+  scheduledFor: string;
+  status: ExecutionAttemptStatus;
+  ledgerTransactionId: string | null;
+  attemptCount: number;
+  failureCode: string | null;
+  failureReason: string | null;
+  executedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
