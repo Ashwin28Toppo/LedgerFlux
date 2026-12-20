@@ -34,10 +34,25 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "WALLET_ALREADY_EXISTS", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(WalletAccessDeniedException.class)
+    @ExceptionHandler({
+            WalletAccessDeniedException.class,
+            ScheduledPaymentAccessDeniedException.class
+    })
     public ResponseEntity<ApiErrorResponse> handleWalletAccessDenied(
-            WalletAccessDeniedException ex, HttpServletRequest request) {
+            RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, "WALLET_ACCESS_DENIED", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ScheduledPaymentNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleScheduledPaymentNotFound(
+            ScheduledPaymentNotFoundException ex, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "SCHEDULED_PAYMENT_NOT_FOUND", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidPaymentStateException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidPaymentState(
+            InvalidPaymentStateException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, "INVALID_PAYMENT_STATE", ex.getMessage(), request);
     }
 
     @ExceptionHandler(WalletInactiveException.class)
@@ -62,6 +77,7 @@ public class GlobalExceptionHandler {
             InvalidCurrencyException.class,
             InvalidMonetaryAmountException.class,
             InvalidTransferException.class,
+            InvalidScheduleTimeException.class,
             MissingIdempotencyKeyException.class
     })
     public ResponseEntity<ApiErrorResponse> handleDomainBadRequest(

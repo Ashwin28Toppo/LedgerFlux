@@ -215,4 +215,31 @@ class NotificationServiceIntegrationTest {
         // Crucially, failed event was NOT marked as processed
         assertFalse(processedEventRepository.existsById(failingEventId));
     }
+
+    @Test
+    void dispatchesTransferFailedNotificationIdempotently() {
+        UUID eventId = UUID.randomUUID();
+        TransactionEvent failed = new TransactionEvent(
+                eventId,
+                TransactionEventType.TRANSFER_FAILED,
+                Instant.now(),
+                UUID.randomUUID(),
+                "TRANSFER",
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                new BigDecimal("50.0000"),
+                "USD",
+                "Scheduled rent",
+                "sched:1:occ:1",
+                "corr-failed-notif",
+                "Insufficient funds"
+        );
+
+        assertTrue(notificationProcessor.process(failed));
+        assertFalse(notificationProcessor.process(failed));
+        verify(notificationDispatcher, times(1))
+                .dispatch(argThat(e -> eventId.equals(e.eventId())));
+    }
 }

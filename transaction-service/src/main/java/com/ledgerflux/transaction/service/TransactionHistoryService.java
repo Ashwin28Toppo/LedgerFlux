@@ -1,6 +1,7 @@
 package com.ledgerflux.transaction.service;
 
 import com.ledgerflux.common.event.TransactionEvent;
+import com.ledgerflux.common.event.TransactionEventType;
 import com.ledgerflux.transaction.domain.TransactionHistory;
 import com.ledgerflux.transaction.dto.PagedTransactionResponse;
 import com.ledgerflux.transaction.dto.TransactionFilter;
@@ -47,6 +48,11 @@ public class TransactionHistoryService {
 
     public boolean recordEvent(TransactionEvent event) {
         validateEvent(event);
+        if (event.eventType() == TransactionEventType.TRANSFER_FAILED) {
+            log.debug("Ignoring TRANSFER_FAILED event in transaction-history eventId={} transactionId={}",
+                    event.eventId(), event.transactionId());
+            return false;
+        }
         try {
             Boolean inserted = transactionTemplate.execute(status -> {
                 if (repository.existsByEventId(event.eventId())) {

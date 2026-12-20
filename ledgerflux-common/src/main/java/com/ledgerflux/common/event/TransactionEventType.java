@@ -6,5 +6,6 @@ package com.ledgerflux.common.event;
 public enum TransactionEventType {
     DEPOSIT_COMPLETED,
     WITHDRAWAL_COMPLETED,
-    TRANSFER_COMPLETED
+    TRANSFER_COMPLETED,
+    TRANSFER_FAILED
 }

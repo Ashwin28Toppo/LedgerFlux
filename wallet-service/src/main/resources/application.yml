@@ -37,6 +37,12 @@ ledgerflux:
     poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
     max-retries: ${OUTBOX_MAX_RETRIES:10}
     initial-backoff-ms: ${OUTBOX_INITIAL_BACKOFF_MS:1000}
+  scheduler:
+    enabled: ${PAYMENT_SCHEDULER_ENABLED:true}
+    poll-interval-ms: ${PAYMENT_SCHEDULER_POLL_INTERVAL_MS:5000}
+    batch-size: ${PAYMENT_SCHEDULER_BATCH_SIZE:25}
+    stale-lock-timeout-ms: ${PAYMENT_SCHEDULER_STALE_LOCK_TIMEOUT_MS:60000}
+    max-transient-attempts: ${PAYMENT_SCHEDULER_MAX_TRANSIENT_ATTEMPTS:3}
 
 management:
   endpoints:

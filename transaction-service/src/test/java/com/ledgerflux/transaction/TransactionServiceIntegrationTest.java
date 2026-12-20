@@ -251,4 +251,27 @@ class TransactionServiceIntegrationTest {
             assertEquals("{not-valid-json", dltRecord.value());
         }
     }
+
+    @Test
+    void ignoresTransferFailedEventsWithoutBreakingHistory() {
+        TransactionEvent failed = new TransactionEvent(
+                UUID.randomUUID(),
+                TransactionEventType.TRANSFER_FAILED,
+                Instant.now(),
+                UUID.randomUUID(),
+                "TRANSFER",
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                null,
+                new BigDecimal("50.0000"),
+                "USD",
+                "Scheduled rent",
+                "sched:1:occ:1",
+                "corr-failed-1",
+                "Insufficient funds"
+        );
+        org.junit.jupiter.api.Assertions.assertFalse(service.recordEvent(failed));
+        org.junit.jupiter.api.Assertions.assertFalse(repository.existsByEventId(failed.eventId()));
+    }
 }
