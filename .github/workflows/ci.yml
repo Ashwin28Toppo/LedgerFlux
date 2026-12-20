@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build & Test (Day 1 Modules)
+    name: Build & Test (Day 1 & Day 2 Modules)
     runs-on: ubuntu-latest
 
     steps:
@@ -29,16 +29,21 @@ jobs:
       - name: Verify Docker availability for Testcontainers
         run: docker info --format 'Docker Server {{.ServerVersion}} ready'
 
-      - name: Build and test Day 1 modules
-        run: mvn -B -pl ledgerflux-common,user-service,api-gateway -am clean verify
+      - name: Build and test Day 1 and Day 2 modules
+        run: mvn -B -pl ledgerflux-common,user-service,api-gateway,wallet-service -am clean verify
 
-      - name: Upload Surefire test reports
+      - name: Upload Surefire and Failsafe test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: surefire-reports
+          name: test-reports
           path: |
             ledgerflux-common/target/surefire-reports/*.xml
             user-service/target/surefire-reports/*.xml
             api-gateway/target/surefire-reports/*.xml
+            wallet-service/target/surefire-reports/*.xml
+            ledgerflux-common/target/failsafe-reports/*.xml
+            user-service/target/failsafe-reports/*.xml
+            api-gateway/target/failsafe-reports/*.xml
+            wallet-service/target/failsafe-reports/*.xml
           if-no-files-found: ignore

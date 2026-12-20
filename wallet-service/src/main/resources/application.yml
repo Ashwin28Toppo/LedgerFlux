@@ -14,9 +14,29 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
-    fail-on-missing-locations: false
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+ledgerflux:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:https://auth.ledgerflux.local}
+  kafka:
+    topics:
+      wallet-transactions: ${WALLET_TRANSACTIONS_TOPIC:wallet.transactions}
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
+    max-retries: ${OUTBOX_MAX_RETRIES:10}
+    initial-backoff-ms: ${OUTBOX_INITIAL_BACKOFF_MS:1000}
 
 management:
   endpoints:
