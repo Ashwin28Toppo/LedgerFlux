@@ -1,13 +1,13 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { z } from "zod";
 import { toast } from "sonner";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,8 +16,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { authApi, LedgerFluxApiError } from "@/lib/api-client";
 
 const loginSchema = z.object({
@@ -75,15 +76,15 @@ function LoginForm() {
           </div>
         )}
 
-        {serverError && (
-          <div className="mb-4 rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-3 py-2 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-            {serverError}
-          </div>
-        )}
+        {serverError && <ErrorState message={serverError} className="mb-4" />}
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
+          <FormField
+            id="email"
+            label="Email"
+            required
+            error={errors.email?.message}
+          >
             <Input
               id="email"
               type="email"
@@ -91,13 +92,14 @@ function LoginForm() {
               placeholder="name@company.com"
               {...register("email")}
             />
-            {errors.email && (
-              <p className="text-xs text-[#dc2626]">{errors.email.message}</p>
-            )}
-          </div>
+          </FormField>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+          <FormField
+            id="password"
+            label="Password"
+            required
+            error={errors.password?.message}
+          >
             <div className="relative">
               <Input
                 id="password"
@@ -119,10 +121,7 @@ function LoginForm() {
                 )}
               </button>
             </div>
-            {errors.password && (
-              <p className="text-xs text-[#dc2626]">{errors.password.message}</p>
-            )}
-          </div>
+          </FormField>
 
           <Button type="submit" className="w-full" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -132,7 +131,10 @@ function LoginForm() {
 
         <p className="mt-4 text-center text-xs text-secondary">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-medium text-emerald hover:underline">
+          <Link
+            href="/register"
+            className="font-medium text-emerald hover:underline"
+          >
             Create an account
           </Link>
         </p>

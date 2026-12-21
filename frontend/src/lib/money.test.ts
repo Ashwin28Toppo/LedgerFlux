@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   compareMoney,
+  computeProjectedBalance,
   formatMoney,
   parseDecimalToScaledBigInt,
   sumSameCurrency,
@@ -125,4 +126,13 @@ test("sumSameCurrency and formatMoney produce exact formatted totals and safe fa
   assert.equal(formatMoney("abc", "USD"), "—");
   assert.equal(formatMoney("100.12345", "USD"), "—");
   assert.equal(formatMoney(Number.NaN, "USD"), "—");
+});
+
+test("computeProjectedBalance computes BigInt post-transaction balances safely", () => {
+  assert.equal(computeProjectedBalance("100.00", "25.50", "USD", "credit"), "125.50");
+  assert.equal(computeProjectedBalance("100.00", "25.50", "USD", "debit"), "74.50");
+  assert.equal(computeProjectedBalance("100.00", "100.00", "USD", "debit"), "0.00");
+  assert.equal(computeProjectedBalance("100.00", "100.01", "USD", "debit"), null);
+  assert.equal(computeProjectedBalance("100.00", "-5", "USD", "credit"), null);
+  assert.equal(computeProjectedBalance("1000", "250", "JPY", "credit"), "1250");
 });

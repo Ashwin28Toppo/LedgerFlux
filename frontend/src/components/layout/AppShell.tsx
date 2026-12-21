@@ -7,6 +7,9 @@ import { AppSidebar } from "@/components/layout/AppSidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { authApi, userApi } from "@/lib/api-client";
 import type { UserProfileResponse } from "@/lib/types/api";
+import { cn } from "@/lib/utils";
+
+const SIDEBAR_STORAGE_KEY = "ledgerflux.sidebar.collapsed";
 
 interface UserContextValue {
   user: UserProfileResponse | null;
@@ -29,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfileResponse | null>(null);
   const [loadingUser, setLoadingUser] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const refreshUser = useCallback(async () => {
@@ -44,6 +48,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let rafId: number | null = null;
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === "true") {
+        rafId = window.requestAnimationFrame(() => {
+          if (active) setCollapsed(true);
+        });
+      }
+    } catch {
+      // ignore storage errors
+    }
+
     userApi
       .getProfile()
       .then((profile) => {
@@ -55,7 +71,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       });
     return () => {
       active = false;
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
     };
+  }, []);
+
+  const handleToggleCollapse = useCallback(() => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
   }, []);
 
   const handleLogout = async () => {
@@ -72,20 +103,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <UserContext.Provider value={{ user, loadingUser, refreshUser }}>
       <div className="flex min-h-screen bg-canvas text-primary">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-60">
-          <AppSidebar onLogout={handleLogout} loggingOut={loggingOut} />
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex">
+          <AppSidebar
+            user={user}
+            collapsed={collapsed}
+            onToggleCollapse={handleToggleCollapse}
+            onLogout={handleLogout}
+            loggingOut={loggingOut}
+          />
         </aside>
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-black/50"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
             />
             <div className="relative z-10 flex h-full">
               <AppSidebar
+                user={user}
                 onLogout={handleLogout}
                 loggingOut={loggingOut}
                 onNavigate={() => setMobileMenuOpen(false)}
@@ -103,13 +141,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Main Content */}
-        <div className="flex flex-1 flex-col lg:pl-60 min-w-0">
+        <div
+          className={cn(
+            "flex flex-1 flex-col min-w-0 transition-[padding] duration-200",
+            collapsed ? "lg:pl-[68px]" : "lg:pl-64"
+          )}
+        >
           <TopBar
             user={user}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onLogout={handleLogout}
           />
-          <main className="flex-1 p-4 lg:p-6">
+          <main className="flex-1 px-4 py-5 lg:px-6 lg:py-6">
             <div className="mx-auto max-w-6xl">{children}</div>
           </main>
         </div>

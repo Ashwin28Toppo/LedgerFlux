@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, Moon, Sun, User as UserIcon } from "lucide-react";
-import { PAGE_TITLES } from "@/components/layout/navigation";
+import {
+  ChevronRight,
+  LogOut,
+  Menu,
+  Moon,
+  Sun,
+  User as UserIcon,
+} from "lucide-react";
+import { getPageBreadcrumbs, PAGE_TITLES } from "@/components/layout/navigation";
 import { useTheme } from "@/components/providers/theme-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +32,7 @@ export function TopBar({ user, onOpenMobileMenu, onLogout }: TopBarProps) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const title = PAGE_TITLES[pathname] ?? "LedgerFlux";
+  const breadcrumbs = getPageBreadcrumbs(pathname);
 
   const initials = user?.fullName
     ? user.fullName
@@ -36,28 +44,60 @@ export function TopBar({ user, onOpenMobileMenu, onLogout }: TopBarProps) {
     : "LF";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface px-4 lg:px-6">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-xs px-4 lg:px-6">
+      <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="ghost"
           size="icon"
-          className="lg:hidden"
+          className="lg:hidden shrink-0"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
         >
           <Menu className="h-5 w-5" />
         </Button>
-        <h1 className="text-base font-semibold tracking-tight text-primary">
-          {title}
-        </h1>
+
+        <div className="min-w-0">
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden sm:flex items-center gap-1 text-[11px] font-medium text-secondary"
+          >
+            {breadcrumbs.map((crumb, idx) => (
+              <span
+                key={`${crumb.label}-${idx}`}
+                className="inline-flex items-center gap-1"
+              >
+                {idx > 0 && (
+                  <ChevronRight
+                    className="h-3 w-3 text-muted"
+                    aria-hidden="true"
+                  />
+                )}
+                {crumb.href ? (
+                  <Link
+                    href={crumb.href}
+                    className="transition-colors hover:text-primary"
+                  >
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span className="text-primary">{crumb.label}</span>
+                )}
+              </span>
+            ))}
+          </nav>
+          <h1 className="truncate text-sm font-semibold tracking-tight text-primary sm:hidden">
+            {title}
+          </h1>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 shrink-0">
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
           aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+          title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
         >
           {theme === "light" ? (
             <Moon className="h-4 w-4 text-secondary" />
@@ -95,7 +135,7 @@ export function TopBar({ user, onOpenMobileMenu, onLogout }: TopBarProps) {
             <DropdownMenuItem asChild>
               <Link href="/profile">
                 <UserIcon className="h-4 w-4 text-secondary" />
-                <span>Profile & Settings</span>
+                <span>Profile</span>
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

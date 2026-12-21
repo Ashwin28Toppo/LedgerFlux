@@ -1,16 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { BarChart3 } from "lucide-react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
+  Legend,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Select,
   SelectContent,
@@ -18,145 +23,207 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { parseDecimalToScaledBigInt } from "@/lib/money";
+import { buildDailyCashFlowSeries } from "@/lib/analytics";
 import type { TransactionHistoryResponse } from "@/lib/types/api";
+import { cn } from "@/lib/utils";
 
 interface ActivityChartProps {
   transactions: TransactionHistoryResponse[];
   currentUserId?: string;
+  preferredCurrency?: string;
 }
 
-export function ActivityChart({ transactions, currentUserId }: ActivityChartProps) {
+type ChartViewMode = "volume" | "net";
+
+export function ActivityChart({
+  transactions,
+  currentUserId,
+  preferredCurrency,
+}: ActivityChartProps) {
   const currencies = useMemo(() => {
-    const set = new Set(transactions.map((t) => t.currency));
+    const set = new Set(transactions.map((t) => t.currency.toUpperCase()));
     return Array.from(set).sort();
   }, [transactions]);
 
   const [selectedCurrency, setSelectedCurrency] = useState<string>("");
+  const [viewMode, setViewMode] = useState<ChartViewMode>("volume");
+
   const activeCurrency =
     selectedCurrency && currencies.includes(selectedCurrency)
       ? selectedCurrency
-      : currencies[0] ?? "";
+      : preferredCurrency && currencies.includes(preferredCurrency)
+        ? preferredCurrency
+        : currencies[0] ?? "";
 
   const chartData = useMemo(() => {
     if (!activeCurrency) return [];
-    const byDate = new Map<string, { date: string; inflow: bigint; outflow: bigint }>();
-
-    for (const tx of transactions) {
-      if (tx.currency !== activeCurrency) continue;
-      const dateKey = new Date(tx.occurredAt || tx.createdAt)
-        .toISOString()
-        .slice(0, 10);
-      const entry = byDate.get(dateKey) ?? {
-        date: dateKey,
-        inflow: 0n,
-        outflow: 0n,
-      };
-      const scaled = parseDecimalToScaledBigInt(tx.amount);
-      const isIncomingTransfer =
-        tx.transactionType === "TRANSFER" &&
-        currentUserId &&
-        tx.targetUserId === currentUserId &&
-        tx.sourceUserId !== currentUserId;
-
-      if (tx.transactionType === "DEPOSIT" || isIncomingTransfer) {
-        entry.inflow += scaled;
-      } else {
-        entry.outflow += scaled;
-      }
-      byDate.set(dateKey, entry);
-    }
-
-    return Array.from(byDate.values())
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-14)
-      .map((item) => ({
-        date: item.date.slice(5),
-        inflow: Number(item.inflow) / 10000,
-        outflow: Number(item.outflow) / 10000,
-      }));
+    return buildDailyCashFlowSeries(
+      transactions,
+      activeCurrency,
+      currentUserId,
+      14
+    );
   }, [transactions, activeCurrency, currentUserId]);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+    <Card className="h-full">
+      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle>Activity Summary</CardTitle>
-          <p className="text-xs text-secondary mt-0.5">
-            Inflows vs. outflows from recent transactions
+          <CardTitle>Cash-Flow Analytics</CardTitle>
+          <p className="mt-0.5 text-xs text-secondary">
+            {viewMode === "volume"
+              ? "Daily inflows vs. outflows from recorded ledger activity"
+              : "Daily net cash-flow trend across recorded days"}
           </p>
         </div>
-        {currencies.length > 1 && (
-          <Select value={activeCurrency} onValueChange={setSelectedCurrency}>
-            <SelectTrigger className="w-24 h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {currencies.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-md border border-border bg-subtle/60 p-0.5 text-[11px] font-medium">
+            <button
+              type="button"
+              onClick={() => setViewMode("volume")}
+              className={cn(
+                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                viewMode === "volume"
+                  ? "bg-surface text-primary shadow-2xs"
+                  : "text-secondary hover:text-primary"
+              )}
+            >
+              Inflow / Outflow
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("net")}
+              className={cn(
+                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                viewMode === "net"
+                  ? "bg-surface text-primary shadow-2xs"
+                  : "text-secondary hover:text-primary"
+              )}
+            >
+              Net Trend
+            </button>
+          </div>
+
+          {currencies.length > 1 && (
+            <Select value={activeCurrency} onValueChange={setSelectedCurrency}>
+              <SelectTrigger
+                className="h-7 w-20 text-xs"
+                aria-label="Chart currency"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {currencies.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
       </CardHeader>
+
       <CardContent>
         {chartData.length === 0 ? (
-          <div className="flex h-52 items-center justify-center text-center">
-            <div>
-              <p className="text-sm font-medium text-primary">
-                No activity data yet
-              </p>
-              <p className="mt-1 text-xs text-secondary">
-                Chart appears once transactions are recorded.
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            icon={BarChart3}
+            title="No cash-flow data yet"
+            description="Daily inflow, outflow, and net trend charts will appear once transactions are recorded."
+            className="h-60 py-6"
+          />
         ) : (
-          <div className="h-52 w-full">
+          <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} barGap={4}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="var(--border-subtle)"
-                />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
-                  axisLine={false}
-                  tickLine={false}
-                  width={54}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                    borderRadius: "6px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar
-                  dataKey="inflow"
-                  name={`Inflow (${activeCurrency})`}
-                  fill="#059669"
-                  radius={[3, 3, 0, 0]}
-                  maxBarSize={28}
-                />
-                <Bar
-                  dataKey="outflow"
-                  name={`Outflow (${activeCurrency})`}
-                  fill="#64748b"
-                  radius={[3, 3, 0, 0]}
-                  maxBarSize={28}
-                />
-              </BarChart>
+              {viewMode === "volume" ? (
+                <BarChart data={chartData} barGap={4}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--border-subtle)"
+                  />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={54}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-subtle)",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }}
+                  />
+                  <Bar
+                    dataKey="inflow"
+                    name={`Inflow (${activeCurrency})`}
+                    fill="#059669"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                  <Bar
+                    dataKey="outflow"
+                    name={`Outflow (${activeCurrency})`}
+                    fill="#64748b"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                </BarChart>
+              ) : (
+                <AreaChart data={chartData}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--border-subtle)"
+                  />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={54}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border-subtle)",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <Legend
+                    wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="net"
+                    name={`Net Cash Flow (${activeCurrency})`}
+                    stroke="#059669"
+                    strokeWidth={2}
+                    fill="#059669"
+                    fillOpacity={0.14}
+                  />
+                </AreaChart>
+              )}
             </ResponsiveContainer>
           </div>
         )}

@@ -3,43 +3,125 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowDownLeft,
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
+  ArrowUpRight,
+  CalendarClock,
   Plus,
-  RefreshCw,
+  Repeat,
+  TrendingUp,
+  Wallet,
 } from "lucide-react";
 import { ActivityChart } from "@/components/finance/ActivityChart";
+import { BalanceCard } from "@/components/finance/BalanceCard";
 import { MoneyDisplay } from "@/components/finance/MoneyDisplay";
+import { StatCard } from "@/components/finance/StatCard";
+import { StatusBadge } from "@/components/finance/StatusBadge";
 import { TransactionDetailDialog } from "@/components/finance/TransactionDetailDialog";
 import { TransactionTable } from "@/components/finance/TransactionTable";
 import { WalletCard } from "@/components/finance/WalletCard";
 import { useCurrentUser } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LedgerFluxApiError, transactionApi, walletApi } from "@/lib/api-client";
-import { sumSameCurrency } from "@/lib/money";
-import type { TransactionHistoryResponse, WalletResponse } from "@/lib/types/api";
+import {
+  computeMonthlyCashFlow,
+  groupBalancesByCurrency,
+} from "@/lib/analytics";
+import {
+  LedgerFluxApiError,
+  recurringPaymentApi,
+  scheduledPaymentApi,
+  transactionApi,
+  walletApi,
+} from "@/lib/api-client";
+import type {
+  RecurringScheduleResponse,
+  ScheduledTransferResponse,
+  TransactionHistoryResponse,
+  WalletResponse,
+} from "@/lib/types/api";
+import { formatDateTime } from "@/lib/utils";
+
+interface UpcomingItem {
+  id: string;
+  kind: "SCHEDULED" | "RECURRING";
+  label: string;
+  amount: string | number;
+  currency: string;
+  nextAt: string;
+  status: string;
+  href: string;
+}
 
 export default function DashboardPage() {
   const { user, loadingUser } = useCurrentUser();
   const [wallets, setWallets] = useState<WalletResponse[]>([]);
   const [transactions, setTransactions] = useState<TransactionHistoryResponse[]>([]);
+  const [totalTransactions, setTotalTransactions] = useState<number>(0);
+  const [scheduledTransfers, setScheduledTransfers] = useState<
+    ScheduledTransferResponse[]
+  >([]);
+  const [recurringSchedules, setRecurringSchedules] = useState<
+    RecurringScheduleResponse[]
+  >([]);
+  const [automationError, setAutomationError] = useState(false);
+
+  const [selectedCurrency, setSelectedCurrency] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedTx, setSelectedTx] = useState<TransactionHistoryResponse | null>(null);
+  const [selectedTx, setSelectedTx] =
+    useState<TransactionHistoryResponse | null>(null);
+
+  const fetchDashboard = useCallback(async () => {
+    const [walletRes, txRes, schedRes, recurRes] = await Promise.allSettled([
+      walletApi.listWallets(),
+      transactionApi.listTransactions({ page: 0, size: 100 }),
+      scheduledPaymentApi.list(0, 10),
+      recurringPaymentApi.list(0, 10),
+    ]);
+
+    if (walletRes.status === "rejected" || txRes.status === "rejected") {
+      const reason =
+        walletRes.status === "rejected"
+          ? walletRes.reason
+          : txRes.status === "rejected"
+            ? txRes.reason
+            : null;
+      throw reason instanceof Error
+        ? reason
+        : new Error("Failed to load dashboard data");
+    }
+
+    return {
+      wallets: walletRes.value,
+      transactions: txRes.value.content,
+      totalTransactions: txRes.value.totalElements,
+      scheduled:
+        schedRes.status === "fulfilled" ? schedRes.value.content : null,
+      recurring:
+        recurRes.status === "fulfilled" ? recurRes.value.content : null,
+      automationFailed:
+        schedRes.status === "rejected" || recurRes.status === "rejected",
+    };
+  }, []);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [walletList, txPage] = await Promise.all([
-        walletApi.listWallets(),
-        transactionApi.listTransactions({ page: 0, size: 20 }),
-      ]);
-      setWallets(walletList);
-      setTransactions(txPage.content);
+      const data = await fetchDashboard();
+      setWallets(data.wallets);
+      setTransactions(data.transactions);
+      setTotalTransactions(data.totalTransactions);
+      if (data.scheduled) setScheduledTransfers(data.scheduled);
+      if (data.recurring) setRecurringSchedules(data.recurring);
+      setAutomationError(data.automationFailed);
     } catch (err) {
       setError(
         err instanceof LedgerFluxApiError
@@ -49,18 +131,19 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchDashboard]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      walletApi.listWallets(),
-      transactionApi.listTransactions({ page: 0, size: 20 }),
-    ])
-      .then(([walletList, txPage]) => {
+    fetchDashboard()
+      .then((data) => {
         if (!active) return;
-        setWallets(walletList);
-        setTransactions(txPage.content);
+        setWallets(data.wallets);
+        setTransactions(data.transactions);
+        setTotalTransactions(data.totalTransactions);
+        if (data.scheduled) setScheduledTransfers(data.scheduled);
+        if (data.recurring) setRecurringSchedules(data.recurring);
+        setAutomationError(data.automationFailed);
       })
       .catch((err) => {
         if (!active) return;
@@ -76,250 +159,364 @@ export default function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [fetchDashboard]);
 
-  // Group wallet balances strictly by currency; never combine different currencies.
-  const currencyTotals = useMemo(() => {
-    const grouped = new Map<string, Array<string | number>>();
-    for (const w of wallets) {
-      const list = grouped.get(w.currency) ?? [];
-      list.push(w.balance);
-      grouped.set(w.currency, list);
+  const currencyBalances = useMemo(
+    () => groupBalancesByCurrency(wallets),
+    [wallets]
+  );
+
+  const activeCurrency = useMemo(() => {
+    if (
+      selectedCurrency &&
+      currencyBalances.some((b) => b.currency === selectedCurrency)
+    ) {
+      return selectedCurrency;
     }
-    return Array.from(grouped.entries()).map(([currency, amounts]) => ({
-      currency,
-      total: sumSameCurrency(amounts, currency),
-      count: amounts.length,
-    }));
-  }, [wallets]);
+    return currencyBalances[0]?.currency ?? "";
+  }, [selectedCurrency, currencyBalances]);
 
-  // Compute same-currency inflow/outflow summaries from loaded recent transactions
-  const flowSummaries = useMemo(() => {
-    const map = new Map<
-      string,
-      { deposits: Array<string | number>; outflows: Array<string | number> }
-    >();
-    for (const tx of transactions) {
-      const bucket = map.get(tx.currency) ?? { deposits: [], outflows: [] };
-      const isIncomingTransfer =
-        tx.transactionType === "TRANSFER" &&
-        user?.userId &&
-        tx.targetUserId === user.userId &&
-        tx.sourceUserId !== user.userId;
+  const monthlyFlow = useMemo(() => {
+    if (!activeCurrency) return null;
+    return computeMonthlyCashFlow(
+      transactions,
+      activeCurrency,
+      user?.userId
+    );
+  }, [transactions, activeCurrency, user?.userId]);
 
-      if (tx.transactionType === "DEPOSIT" || isIncomingTransfer) {
-        bucket.deposits.push(tx.amount);
-      } else {
-        bucket.outflows.push(tx.amount);
+  const upcomingPayments = useMemo<UpcomingItem[]>(() => {
+    const items: UpcomingItem[] = [];
+
+    for (const s of scheduledTransfers) {
+      if (s.status === "SCHEDULED") {
+        items.push({
+          id: `sched-${s.id}`,
+          kind: "SCHEDULED",
+          label: s.description || "Scheduled Transfer",
+          amount: s.amount,
+          currency: s.currency,
+          nextAt: s.scheduledAt,
+          status: s.status,
+          href: "/scheduled-payments",
+        });
       }
-      map.set(tx.currency, bucket);
     }
-    return Array.from(map.entries()).map(([currency, data]) => ({
-      currency,
-      inflow: sumSameCurrency(data.deposits, currency),
-      outflow: sumSameCurrency(data.outflows, currency),
-    }));
-  }, [transactions, user]);
+
+    for (const r of recurringSchedules) {
+      if (r.status === "ACTIVE" && r.nextExecutionAt) {
+        items.push({
+          id: `recur-${r.id}`,
+          kind: "RECURRING",
+          label: r.description || `${r.frequency} Recurring`,
+          amount: r.amount,
+          currency: r.currency,
+          nextAt: r.nextExecutionAt,
+          status: r.status,
+          href: "/recurring-payments",
+        });
+      }
+    }
+
+    return items
+      .sort(
+        (a, b) => new Date(a.nextAt).getTime() - new Date(b.nextAt).getTime()
+      )
+      .slice(0, 5);
+  }, [scheduledTransfers, recurringSchedules]);
+
+  const scopeLabel = useMemo(() => {
+    if (!monthlyFlow) return undefined;
+    const base = `Current UTC month (${monthlyFlow.transactionCount} ${
+      monthlyFlow.transactionCount === 1 ? "transaction" : "transactions"
+    })`;
+    return totalTransactions > transactions.length
+      ? `${base} · Based on latest ${transactions.length} of ${totalTransactions} records`
+      : base;
+  }, [monthlyFlow, totalTransactions, transactions.length]);
 
   return (
     <div className="space-y-6">
-      {/* Header & Quick Actions */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          {loadingUser ? (
-            <Skeleton className="h-6 w-48" />
-          ) : (
-            <h2 className="text-lg font-semibold tracking-tight text-primary">
-              Welcome back, {user?.fullName ?? "User"}
-            </h2>
+      <PageHeader
+        title={
+          loadingUser
+            ? "Dashboard"
+            : `Welcome back, ${user?.fullName ?? "User"}`
+        }
+        description="Real-time multi-currency wallet balances, cash-flow analytics, and upcoming automated payments."
+        actions={
+          <>
+            <Button asChild size="sm">
+              <Link href="/deposit">
+                <ArrowDownToLine className="h-3.5 w-3.5" />
+                Deposit
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/withdraw">
+                <ArrowUpFromLine className="h-3.5 w-3.5" />
+                Withdraw
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/transfer">
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Transfer
+              </Link>
+            </Button>
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/scheduled-payments/new">
+                <CalendarClock className="h-3.5 w-3.5" />
+                Schedule Payment
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      {error && <ErrorState message={error} onRetry={loadData} />}
+
+      {/* Financial Overview */}
+      {loading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-28 w-full" />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <BalanceCard
+            summaries={currencyBalances}
+            selectedCurrency={activeCurrency}
+            onCurrencyChange={setSelectedCurrency}
+            monthlyIncome={monthlyFlow?.income ?? null}
+            monthlyExpenses={monthlyFlow?.expenses ?? null}
+            netCashFlow={monthlyFlow?.net ?? null}
+            isNetPositive={monthlyFlow?.isNetPositive ?? true}
+            scopeLabel={scopeLabel}
+          />
+
+          {monthlyFlow && activeCurrency && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <StatCard
+                label={`Monthly Income (${activeCurrency})`}
+                value={
+                  <MoneyDisplay
+                    amount={monthlyFlow.income}
+                    currency={activeCurrency}
+                    sign="plus"
+                  />
+                }
+                sublabel="Deposits & incoming transfers"
+                icon={ArrowDownLeft}
+                tone="positive"
+              />
+              <StatCard
+                label={`Monthly Expenses (${activeCurrency})`}
+                value={
+                  <MoneyDisplay
+                    amount={monthlyFlow.expenses}
+                    currency={activeCurrency}
+                    sign="minus"
+                  />
+                }
+                sublabel="Withdrawals & outgoing transfers"
+                icon={ArrowUpRight}
+                tone="default"
+              />
+              <StatCard
+                label={`Net Cash Flow (${activeCurrency})`}
+                value={
+                  <MoneyDisplay
+                    amount={monthlyFlow.net}
+                    currency={activeCurrency}
+                    sign={
+                      monthlyFlow.isNetPositive &&
+                      monthlyFlow.net !== "0.00" &&
+                      monthlyFlow.net !== "0"
+                        ? "plus"
+                        : "none"
+                    }
+                  />
+                }
+                sublabel={
+                  monthlyFlow.isNetPositive
+                    ? "Net positive this month"
+                    : "Net outflow this month"
+                }
+                icon={TrendingUp}
+                tone={monthlyFlow.isNetPositive ? "positive" : "negative"}
+              />
+            </div>
           )}
-          <p className="text-xs text-secondary mt-0.5">
-            Your multi-currency wallet balances and recent ledger activity
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild size="sm">
-            <Link href="/deposit">
-              <ArrowDownToLine className="h-3.5 w-3.5" />
-              Add Money
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/withdraw">
-              <ArrowUpFromLine className="h-3.5 w-3.5" />
-              Withdraw
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/transfer">
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              Transfer
-            </Link>
-          </Button>
-          <Button asChild variant="secondary" size="sm">
-            <Link href="/wallets?create=1">
-              <Plus className="h-3.5 w-3.5" />
-              Create Wallet
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="flex items-center justify-between rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-4 py-3 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={loadData}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry
-          </Button>
         </div>
       )}
 
-      {/* Balance Summary (only same-currency totals) */}
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
-          <Skeleton className="h-24" />
+      {/* Analytics & Upcoming Payments */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          {loading ? (
+            <Skeleton className="h-80 w-full" />
+          ) : (
+            <ActivityChart
+              transactions={transactions}
+              currentUserId={user?.userId}
+              preferredCurrency={activeCurrency}
+            />
+          )}
         </div>
-      ) : currencyTotals.length === 1 ? (
-        <Card>
-          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-secondary">
-                Total Balance ({currencyTotals[0].currency})
-              </p>
-              <p className="mt-1 text-2xl font-semibold tracking-tight text-primary">
-                <MoneyDisplay
-                  amount={currencyTotals[0].total}
-                  currency={currencyTotals[0].currency}
-                />
-              </p>
-            </div>
-            {flowSummaries.length === 1 && (
-              <div className="flex gap-6 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-secondary">
-                    Recent Inflows
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-emerald">
-                    <MoneyDisplay
-                      amount={flowSummaries[0].inflow}
-                      currency={flowSummaries[0].currency}
-                      sign="plus"
-                    />
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-secondary">
-                    Recent Outflows
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-primary">
-                    <MoneyDisplay
-                      amount={flowSummaries[0].outflow}
-                      currency={flowSummaries[0].currency}
-                      sign="minus"
-                    />
-                  </p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
 
-      {/* Wallets Grid */}
+        <div>
+          {loading ? (
+            <Skeleton className="h-80 w-full" />
+          ) : (
+            <Card className="h-full">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Upcoming Payments</CardTitle>
+                  <p className="mt-0.5 text-xs text-secondary">
+                    Scheduled & active recurring transfers
+                  </p>
+                </div>
+                <Link
+                  href="/scheduled-payments"
+                  className="text-xs font-medium text-emerald hover:underline"
+                >
+                  Manage
+                </Link>
+              </CardHeader>
+              <CardContent className="p-0">
+                {automationError ? (
+                  <div className="p-5">
+                    <ErrorState
+                      message="Scheduled & recurring payment summaries are currently unavailable."
+                      onRetry={loadData}
+                    />
+                  </div>
+                ) : upcomingPayments.length === 0 ? (
+                  <EmptyState
+                    icon={CalendarClock}
+                    title="No upcoming payments"
+                    description="Schedule a one-time transfer or set up a recurring payment."
+                    action={
+                      <Button asChild size="sm" variant="outline">
+                        <Link href="/scheduled-payments/new">
+                          <Plus className="h-3.5 w-3.5" />
+                          Schedule Transfer
+                        </Link>
+                      </Button>
+                    }
+                    className="py-8"
+                  />
+                ) : (
+                  <div className="divide-y divide-border">
+                    {upcomingPayments.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-subtle/50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-subtle/60 text-secondary">
+                            {item.kind === "RECURRING" ? (
+                              <Repeat className="h-4 w-4 text-emerald" />
+                            ) : (
+                              <CalendarClock className="h-4 w-4 text-secondary" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-primary">
+                              {item.label}
+                            </p>
+                            <p className="text-[11px] text-secondary">
+                              {formatDateTime(item.nextAt)}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0 space-y-1">
+                          <p className="text-xs font-semibold text-primary">
+                            <MoneyDisplay
+                              amount={item.amount}
+                              currency={item.currency}
+                            />
+                          </p>
+                          <StatusBadge status={item.status} />
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {/* Wallets Overview */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-primary">
             Your Wallets ({wallets.length})
           </h3>
-          <Link
-            href="/wallets"
-            className="text-xs font-medium text-emerald hover:underline"
-          >
-            Manage wallets
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/wallets?create=1"
+              className="text-xs font-medium text-secondary hover:text-primary"
+            >
+              + New Wallet
+            </Link>
+            <Link
+              href="/wallets"
+              className="text-xs font-medium text-emerald hover:underline"
+            >
+              View all
+            </Link>
+          </div>
         </div>
 
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Skeleton className="h-32" />
             <Skeleton className="h-32" />
+            <Skeleton className="h-32" />
           </div>
         ) : wallets.length === 0 ? (
           <Card>
-            <CardContent className="flex flex-col items-center justify-center py-8 text-center">
-              <p className="text-sm font-medium text-primary">
-                No wallets yet
-              </p>
-              <p className="mt-1 text-xs text-secondary">
-                Create your first ISO-4217 currency wallet to start transacting.
-              </p>
-              <Button asChild size="sm" className="mt-4">
-                <Link href="/wallets?create=1">Create Wallet</Link>
-              </Button>
-            </CardContent>
+            <EmptyState
+              icon={Wallet}
+              title="No wallets yet"
+              description="Create a currency wallet to deposit, withdraw, and transfer funds."
+              action={
+                <Button asChild size="sm">
+                  <Link href="/wallets?create=1">
+                    <Plus className="h-3.5 w-3.5" />
+                    Create Wallet
+                  </Link>
+                </Button>
+              }
+            />
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {wallets.map((wallet) => (
-              <WalletCard key={wallet.id} wallet={wallet} />
+            {wallets.slice(0, 6).map((w) => (
+              <WalletCard key={w.id} wallet={w} />
             ))}
           </div>
         )}
       </section>
 
-      {/* Activity Chart & Income/Expense Summary */}
-      {!loading && transactions.length > 0 && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <ActivityChart
-              transactions={transactions}
-              currentUserId={user?.userId}
-            />
-          </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Inflow & Outflow by Currency</CardTitle>
-            </CardHeader>
-            <CardContent className="divide-y divide-border p-0">
-              {flowSummaries.map((item) => (
-                <div
-                  key={item.currency}
-                  className="flex items-center justify-between px-5 py-3 text-xs"
-                >
-                  <span className="font-semibold text-primary">
-                    {item.currency}
-                  </span>
-                  <div className="text-right space-y-0.5">
-                    <div className="text-emerald font-medium">
-                      <MoneyDisplay
-                        amount={item.inflow}
-                        currency={item.currency}
-                        sign="plus"
-                      />
-                    </div>
-                    <div className="text-secondary">
-                      <MoneyDisplay
-                        amount={item.outflow}
-                        currency={item.currency}
-                        sign="minus"
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Recent Transactions */}
+      {/* Recent Activity */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle>Recent Transactions</CardTitle>
+          <div>
+            <CardTitle>Recent Activity</CardTitle>
+            <p className="mt-0.5 text-xs text-secondary">
+              Latest completed deposits, withdrawals, and transfers
+            </p>
+          </div>
           <Link
             href="/transactions"
             className="text-xs font-medium text-emerald hover:underline"
@@ -327,18 +524,22 @@ export default function DashboardPage() {
             View all
           </Link>
         </CardHeader>
-        <TransactionTable
-          transactions={transactions.slice(0, 8)}
-          currentUserId={user?.userId}
-          loading={loading}
-          onSelect={(tx) => setSelectedTx(tx)}
-        />
+        <CardContent className="p-0">
+          <TransactionTable
+            transactions={transactions.slice(0, 8)}
+            currentUserId={user?.userId}
+            loading={loading}
+            onSelect={setSelectedTx}
+          />
+        </CardContent>
       </Card>
 
       <TransactionDetailDialog
         transaction={selectedTx}
         open={Boolean(selectedTx)}
-        onOpenChange={(open) => !open && setSelectedTx(null)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTx(null);
+        }}
       />
     </div>
   );

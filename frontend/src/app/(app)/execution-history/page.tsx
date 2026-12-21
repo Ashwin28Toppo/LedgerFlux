@@ -1,18 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { ClipboardList, RefreshCw } from "lucide-react";
-import { paymentExecutionApi, toApiError } from "@/lib/api-client";
-import type {
-  ExecutionAttemptStatus,
-  PaymentExecutionResponse,
-} from "@/lib/types/api";
-import { formatDateTime, truncateUuid } from "@/lib/utils";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Copy,
+  RefreshCw,
+} from "lucide-react";
+import { toast } from "sonner";
 import { MoneyDisplay } from "@/components/finance/MoneyDisplay";
-import { PaymentStatusBadge } from "@/components/finance/PaymentStatusBadge";
+import { StatCard } from "@/components/finance/StatCard";
+import { StatusBadge } from "@/components/finance/StatusBadge";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   Select,
   SelectContent,
@@ -29,6 +44,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { paymentExecutionApi, toApiError } from "@/lib/api-client";
+import type {
+  ExecutionAttemptStatus,
+  PaymentExecutionResponse,
+} from "@/lib/types/api";
+import { formatDateTime, truncateUuid } from "@/lib/utils";
 
 export default function ExecutionHistoryPage() {
   const [items, setItems] = useState<PaymentExecutionResponse[]>([]);
@@ -40,6 +61,8 @@ export default function ExecutionHistoryPage() {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedAttempt, setSelectedAttempt] =
+    useState<PaymentExecutionResponse | null>(null);
 
   const load = useCallback(
     async (
@@ -93,164 +116,353 @@ export default function ExecutionHistoryPage() {
     };
   }, [statusFilter]);
 
+  const stats = useMemo(() => {
+    return {
+      completed: items.filter((i) => i.status === "COMPLETED").length,
+      failed: items.filter((i) => i.status === "FAILED").length,
+    };
+  }, [items]);
+
+  async function copyText(label: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copied`);
+    } catch {
+      toast.error(`Failed to copy ${label}`);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">
-            Execution History
-          </h1>
-          <p className="text-xs text-secondary">
-            Individual execution attempts for scheduled transfers and recurring
-            payments.
-          </p>
+      <PageHeader
+        title="Execution History"
+        description="Audit individual execution attempts for scheduled transfers and recurring payments."
+        actions={
+          <>
+            <Select
+              value={statusFilter}
+              onValueChange={(v) =>
+                setStatusFilter(v as ExecutionAttemptStatus | "ALL")
+              }
+            >
+              <SelectTrigger
+                className="h-8 w-40 text-xs"
+                aria-label="Filter execution status"
+              >
+                <SelectValue placeholder="Filter status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="COMPLETED">Completed</SelectItem>
+                <SelectItem value="FAILED">Failed</SelectItem>
+                <SelectItem value="SCHEDULED">Scheduled</SelectItem>
+                <SelectItem value="PROCESSING">Processing</SelectItem>
+                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => load(page, statusFilter)}
+              disabled={loading}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </Button>
+          </>
+        }
+      />
+
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={() => load(page, statusFilter)}
+        />
+      )}
+
+      {!loading && !error && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Matching Attempts"
+            value={totalElements}
+            sublabel="Total execution records"
+            icon={ClipboardList}
+          />
+          <StatCard
+            label="Completed"
+            value={stats.completed}
+            sublabel="Succeeded on current page"
+            icon={CheckCircle2}
+            tone="positive"
+          />
+          <StatCard
+            label="Failed"
+            value={stats.failed}
+            sublabel="Requires attention (on page)"
+            icon={AlertTriangle}
+            tone={stats.failed > 0 ? "negative" : "default"}
+          />
         </div>
-        <div className="flex items-center gap-2">
-          <Select
-            value={statusFilter}
-            onValueChange={(v) =>
-              setStatusFilter(v as ExecutionAttemptStatus | "ALL")
-            }
-          >
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Filter status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All Statuses</SelectItem>
-              <SelectItem value="COMPLETED">Completed</SelectItem>
-              <SelectItem value="FAILED">Failed</SelectItem>
-              <SelectItem value="SCHEDULED">Scheduled</SelectItem>
-              <SelectItem value="PROCESSING">Processing</SelectItem>
-              <SelectItem value="CANCELLED">Cancelled</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => load(page, statusFilter)}
-            disabled={loading}
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </Button>
-        </div>
-      </div>
+      )}
 
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">
-            Payment Occurrences ({totalElements})
-          </CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle>Payment Occurrences ({totalElements})</CardTitle>
+          {totalPages > 0 && (
+            <span className="text-xs text-secondary">
+              Page {page + 1} of {totalPages}
+            </span>
+          )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {loading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : error ? (
-            <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">
-              {error}
+            <div className="space-y-2 p-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-11 w-full" />
+              ))}
             </div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <ClipboardList className="mb-2 h-8 w-8 text-secondary" />
-              <p className="text-sm font-medium text-primary">
-                No execution attempts found
-              </p>
-              <p className="mt-1 text-xs text-secondary">
-                Scheduled and recurring payment runs will appear here.
-              </p>
-            </div>
+            <EmptyState
+              icon={ClipboardList}
+              title="No execution attempts found"
+              description="Execution records will appear here once scheduled or recurring payments are due."
+            />
           ) : (
-            <div className="space-y-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Scheduled For</TableHead>
-                    <TableHead>Executed At</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Reference / Failure Reason</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="text-xs">
-                        <Badge variant="neutral">
-                          {item.paymentKind === "RECURRING_PAYMENT"
-                            ? `Recurring #${item.occurrenceNumber}`
-                            : "Scheduled"}
-                        </Badge>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Type</TableHead>
+                  <TableHead>Scheduled For</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    Outcome / Failure Reason
+                  </TableHead>
+                  <TableHead className="text-right">Details</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  const isFailed = item.status === "FAILED";
+                  return (
+                    <TableRow
+                      key={item.id}
+                      onClick={() => setSelectedAttempt(item)}
+                      className={
+                        isFailed
+                          ? "cursor-pointer bg-[#fee2e2]/20 hover:bg-[#fee2e2]/35 dark:bg-[#dc2626]/5 dark:hover:bg-[#dc2626]/10"
+                          : "cursor-pointer"
+                      }
+                    >
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="neutral">
+                            {item.paymentKind === "RECURRING_PAYMENT"
+                              ? `Recurring #${item.occurrenceNumber}`
+                              : "Scheduled"}
+                          </Badge>
+                        </div>
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
+                      <TableCell className="text-xs text-primary whitespace-nowrap">
                         {formatDateTime(item.scheduledFor)}
                       </TableCell>
-                      <TableCell className="text-xs whitespace-nowrap">
-                        {item.executedAt
-                          ? formatDateTime(item.executedAt)
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="text-xs">
+                      <TableCell className="text-sm font-semibold text-primary whitespace-nowrap">
                         <MoneyDisplay
                           amount={item.amount}
                           currency={item.currency}
-                          showCurrencyCode
                         />
                       </TableCell>
                       <TableCell>
-                        <PaymentStatusBadge status={item.status} />
+                        <StatusBadge status={item.status} />
                       </TableCell>
-                      <TableCell className="max-w-xs text-xs">
-                        {item.failureReason ? (
-                          <span className="text-destructive">
-                            {item.failureReason}
+                      <TableCell className="hidden max-w-[280px] truncate text-xs md:table-cell">
+                        {isFailed ? (
+                          <span className="font-medium text-[#dc2626] dark:text-[#f87171]">
+                            {item.failureCode ? `${item.failureCode}: ` : ""}
+                            {item.failureReason || "Execution failed"}
                           </span>
                         ) : item.ledgerTransactionId ? (
-                          <span className="font-mono text-secondary">
-                            Tx: {truncateUuid(item.ledgerTransactionId)}
+                          <span className="font-mono text-[11px] text-secondary">
+                            Tx {truncateUuid(item.ledgerTransactionId, 6)}
                           </span>
                         ) : (
                           <span className="text-secondary">—</span>
                         )}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 text-xs text-secondary"
+                        >
+                          Inspect
+                        </Button>
+                      </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between text-xs text-secondary">
-                  <span>
-                    Page {page + 1} of {totalPages}
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={page === 0}
-                      onClick={() => load(page - 1, statusFilter)}
-                    >
-                      Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={page + 1 >= totalPages}
-                      onClick={() => load(page + 1, statusFilter)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs text-secondary">
+          <span>
+            Page {page + 1} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 0 || loading}
+              onClick={() => load(page - 1, statusFilter)}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page + 1 >= totalPages || loading}
+              onClick={() => load(page + 1, statusFilter)}
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Attempt Details Modal */}
+      <Dialog
+        open={Boolean(selectedAttempt)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAttempt(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {selectedAttempt && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center justify-between pr-6">
+                  <DialogTitle>Execution Attempt Details</DialogTitle>
+                  <StatusBadge status={selectedAttempt.status} />
+                </div>
+                <DialogDescription>
+                  {selectedAttempt.paymentKind === "RECURRING_PAYMENT"
+                    ? `Recurring Occurrence #${selectedAttempt.occurrenceNumber}`
+                    : "One-Time Scheduled Transfer"}{" "}
+                  · Attempt count: {selectedAttempt.attemptCount}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="mt-3 rounded-lg border border-border bg-subtle/40 px-4 py-3 text-center">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-secondary">
+                  Execution Amount
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-primary">
+                  <MoneyDisplay
+                    amount={selectedAttempt.amount}
+                    currency={selectedAttempt.currency}
+                  />
+                </p>
+              </div>
+
+              {selectedAttempt.status === "FAILED" && (
+                <ErrorState
+                  message={`${
+                    selectedAttempt.failureCode
+                      ? `${selectedAttempt.failureCode}: `
+                      : ""
+                  }${selectedAttempt.failureReason || "Execution failed"}`}
+                  className="mt-3"
+                />
+              )}
+
+              <div className="mt-3 divide-y divide-border rounded-lg border border-border text-xs">
+                {[
+                  {
+                    label: "Attempt ID",
+                    value: selectedAttempt.id,
+                    mono: true,
+                    copy: true,
+                  },
+                  {
+                    label: "Source Wallet",
+                    value: selectedAttempt.sourceWalletId,
+                    mono: true,
+                    copy: true,
+                  },
+                  {
+                    label: "Recipient Wallet",
+                    value: selectedAttempt.targetWalletId,
+                    mono: true,
+                    copy: true,
+                  },
+                  {
+                    label: "Ledger Transaction",
+                    value: selectedAttempt.ledgerTransactionId || "None",
+                    mono: Boolean(selectedAttempt.ledgerTransactionId),
+                    copy: Boolean(selectedAttempt.ledgerTransactionId),
+                  },
+                  {
+                    label: "Scheduled For",
+                    value: formatDateTime(selectedAttempt.scheduledFor),
+                  },
+                  {
+                    label: "Executed At",
+                    value: selectedAttempt.executedAt
+                      ? formatDateTime(selectedAttempt.executedAt)
+                      : "—",
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-start justify-between gap-4 px-3.5 py-2.5"
+                  >
+                    <span className="text-secondary shrink-0">{row.label}</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`text-right text-primary break-all ${
+                          row.mono ? "font-mono text-[11px]" : "font-medium"
+                        }`}
+                      >
+                        {row.value}
+                      </span>
+                      {row.copy && (
+                        <button
+                          type="button"
+                          onClick={() => copyText(row.label, row.value)}
+                          className="shrink-0 rounded p-0.5 text-secondary hover:bg-subtle hover:text-primary cursor-pointer"
+                          aria-label={`Copy ${row.label}`}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    href={
+                      selectedAttempt.paymentKind === "RECURRING_PAYMENT"
+                        ? "/recurring-payments"
+                        : "/scheduled-payments"
+                    }
+                  >
+                    View Parent Schedule
+                  </Link>
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

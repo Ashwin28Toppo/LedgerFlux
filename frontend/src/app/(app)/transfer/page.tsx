@@ -3,10 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ArrowLeftRight, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "@/components/finance/ConfirmationDialog";
-import { MoneyDisplay } from "@/components/finance/MoneyDisplay";
 import { TransactionReceiptCard } from "@/components/finance/TransactionReceiptCard";
+import { WalletSummaryPanel } from "@/components/finance/WalletSummaryPanel";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,8 +17,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -27,16 +31,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { LedgerFluxApiError, walletApi } from "@/lib/api-client";
 import {
-  compareMoney,
   formatMoney,
   getFractionDigits,
-  validateMonetaryAmount,
+  validateTransactionAmount,
 } from "@/lib/money";
+import { validateRecipientWalletId } from "@/lib/scheduled-payment-validation";
 import type { TransactionResponse, WalletResponse } from "@/lib/types/api";
-import { generateUuid } from "@/lib/utils";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { generateUuid, truncateUuid } from "@/lib/utils";
 
 function TransferContent() {
   const searchParams = useSearchParams();
@@ -74,7 +75,9 @@ function TransferContent() {
       .catch((err) => {
         if (!active) return;
         toast.error(
-          err instanceof LedgerFluxApiError ? err.message : "Failed to load wallets"
+          err instanceof LedgerFluxApiError
+            ? err.message
+            : "Failed to load wallets"
         );
       })
       .finally(() => {
@@ -87,6 +90,20 @@ function TransferContent() {
 
   const sourceWallet = wallets.find((w) => w.id === sourceWalletId) ?? null;
 
+  const liveRecipientError =
+    targetWalletId.length > 0 && sourceWallet
+      ? validateRecipientWalletId(targetWalletId, sourceWallet.id)
+      : null;
+
+  const liveAmountError =
+    sourceWallet && amount.length > 0
+      ? validateTransactionAmount(
+          amount,
+          sourceWallet.currency,
+          sourceWallet.balance
+        )
+      : null;
+
   const handleReview = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -96,30 +113,22 @@ function TransferContent() {
       return;
     }
 
-    const trimmedTarget = targetWalletId.trim();
-    if (!UUID_REGEX.test(trimmedTarget)) {
-      setFormError("Enter a valid recipient Wallet UUID");
+    const recipientErr = validateRecipientWalletId(
+      targetWalletId,
+      sourceWallet.id
+    );
+    if (recipientErr) {
+      setFormError(recipientErr);
       return;
     }
 
-    if (trimmedTarget.toLowerCase() === sourceWallet.id.toLowerCase()) {
-      setFormError("Source and recipient wallet IDs cannot be the same");
-      return;
-    }
-
-    const amtErr = validateMonetaryAmount(amount, sourceWallet.currency);
+    const amtErr = validateTransactionAmount(
+      amount,
+      sourceWallet.currency,
+      sourceWallet.balance
+    );
     if (amtErr) {
       setFormError(amtErr);
-      return;
-    }
-
-    if (compareMoney(amount.trim(), sourceWallet.balance) > 0) {
-      setFormError(
-        `Insufficient funds. Available balance is ${formatMoney(
-          sourceWallet.balance,
-          sourceWallet.currency
-        )}.`
-      );
       return;
     }
 
@@ -133,6 +142,17 @@ function TransferContent() {
 
   const handleConfirm = async () => {
     if (!sourceWallet) return;
+    if (
+      validateRecipientWalletId(targetWalletId, sourceWallet.id) !== null ||
+      validateTransactionAmount(
+        amount,
+        sourceWallet.currency,
+        sourceWallet.balance
+      ) !== null
+    ) {
+      setConfirmOpen(false);
+      return;
+    }
     setSubmitting(true);
     try {
       const tx = await walletApi.transfer(
@@ -144,7 +164,9 @@ function TransferContent() {
         },
         idempotencyKey
       );
-      const updated = await walletApi.getWallet(sourceWallet.id).catch(() => null);
+      const updated = await walletApi
+        .getWallet(sourceWallet.id)
+        .catch(() => null);
       if (updated) {
         setWallets((prev) =>
           prev.map((w) => (w.id === updated.id ? updated : w))
@@ -173,31 +195,35 @@ function TransferContent() {
     setIdempotencyKey(generateUuid());
   };
 
-  if (loadingWallets) {
-    return <Skeleton className="h-96 max-w-xl" />;
-  }
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Wallet-to-Wallet Transfer"
+        description="Send funds atomically to another LedgerFlux wallet in the same currency."
+      />
 
-  if (wallets.length === 0) {
-    return (
-      <Card className="max-w-xl">
-        <CardContent className="py-10 text-center">
-          <p className="text-sm font-medium text-primary">
-            No active wallets available
-          </p>
-          <p className="mt-1 text-xs text-secondary">
-            Create an active wallet before sending a transfer.
-          </p>
-          <Button asChild size="sm" className="mt-4">
-            <Link href="/wallets?create=1">Create Wallet</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (receipt) {
-    return (
-      <div className="max-w-xl">
+      {loadingWallets ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Skeleton className="h-96 lg:col-span-3" />
+          <Skeleton className="h-64 lg:col-span-2" />
+        </div>
+      ) : wallets.length === 0 ? (
+        <Card className="max-w-xl">
+          <EmptyState
+            icon={Wallet}
+            title="No active wallets available"
+            description="Create an active wallet before initiating a transfer."
+            action={
+              <Button asChild size="sm">
+                <Link href="/wallets?create=1">
+                  <Plus className="h-3.5 w-3.5" />
+                  Create Wallet
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
+      ) : receipt ? (
         <TransactionReceiptCard
           title="Transfer Completed"
           transaction={receipt.tx}
@@ -205,156 +231,173 @@ function TransferContent() {
           onReset={handleReset}
           resetLabel="Send Another Transfer"
         />
-      </div>
-    );
-  }
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Transfer Details</CardTitle>
+              <CardDescription>
+                Both wallets must be active and use the exact same ISO-4217
+                currency.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {formError && <ErrorState message={formError} className="mb-4" />}
 
-  const precision = sourceWallet
-    ? getFractionDigits(sourceWallet.currency)
-    : 2;
+              <form onSubmit={handleReview} className="space-y-5" noValidate>
+                <FormField id="sourceWallet" label="Source Wallet" required>
+                  <Select
+                    value={sourceWalletId}
+                    onValueChange={setSourceWalletId}
+                  >
+                    <SelectTrigger id="sourceWallet">
+                      <SelectValue placeholder="Select source wallet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wallets.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.currency} —{" "}
+                          {formatMoney(w.balance, w.currency, {
+                            showCurrencyCode: false,
+                          })}{" "}
+                          ({truncateUuid(w.id, 4)})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
 
-  return (
-    <div className="max-w-xl">
-      <Card>
-        <CardHeader>
-          <CardTitle>Transfer Money</CardTitle>
-          <CardDescription>
-            Send funds atomically to another wallet in the same currency ({sourceWallet?.currency ?? "ISO-4217"})
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {formError && (
-            <div className="mb-4 rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-3 py-2 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-              {formError}
-            </div>
-          )}
-
-          <form onSubmit={handleReview} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="sourceWallet">Sender Wallet</Label>
-              <Select
-                value={sourceWalletId}
-                onValueChange={(val) => {
-                  setSourceWalletId(val);
-                  setFormError(null);
-                  setIdempotencyKey(generateUuid());
-                }}
-              >
-                <SelectTrigger id="sourceWallet">
-                  <SelectValue placeholder="Select sender wallet" />
-                </SelectTrigger>
-                <SelectContent>
-                  {wallets.map((w) => (
-                    <SelectItem key={w.id} value={w.id}>
-                      {w.currency} Wallet — Available:{" "}
-                      {formatMoney(w.balance, w.currency)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {sourceWallet && (
-                <p className="text-xs text-secondary">
-                  Available balance:{" "}
-                  <MoneyDisplay
-                    amount={sourceWallet.balance}
-                    currency={sourceWallet.currency}
-                    className="text-primary"
+                <FormField
+                  id="targetWalletId"
+                  label="Recipient Wallet UUID"
+                  required
+                  error={liveRecipientError ?? undefined}
+                  description="Paste the recipient's Wallet UUID from their Wallets page."
+                >
+                  <Input
+                    id="targetWalletId"
+                    type="text"
+                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                    value={targetWalletId}
+                    onChange={(e) => {
+                      setTargetWalletId(e.target.value);
+                      setFormError(null);
+                    }}
+                    className="font-mono text-xs"
                   />
-                </p>
-              )}
-            </div>
+                </FormField>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="targetWalletId">Recipient Wallet ID (UUID)</Label>
-              <Input
-                id="targetWalletId"
-                type="text"
-                placeholder="e.g., 550e8400-e29b-41d4-a716-446655440000"
-                value={targetWalletId}
-                onChange={(e) => {
-                  setTargetWalletId(e.target.value);
-                  setIdempotencyKey(generateUuid());
-                }}
-                className="font-mono text-xs"
-              />
-              <p className="text-[11px] text-secondary">
-                Recipient wallet must use the same currency ({sourceWallet?.currency ?? "—"}).
-              </p>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="amount">
-                Amount {sourceWallet ? `(${sourceWallet.currency})` : ""}
-              </Label>
-              <div className="relative">
-                <Input
+                <FormField
                   id="amount"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder={precision === 0 ? "100" : `0.${"0".repeat(precision)}`}
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(e.target.value);
-                    setIdempotencyKey(generateUuid());
-                  }}
-                  className="pr-14 tabular-nums"
-                />
-                {sourceWallet && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-secondary">
-                    {sourceWallet.currency}
-                  </span>
-                )}
-              </div>
-            </div>
+                  label="Amount"
+                  required
+                  error={liveAmountError ?? undefined}
+                  description={
+                    sourceWallet
+                      ? `${sourceWallet.currency} supports up to ${getFractionDigits(
+                          sourceWallet.currency
+                        )} decimal places.`
+                      : undefined
+                  }
+                >
+                  <div className="relative">
+                    <Input
+                      id="amount"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder={
+                        sourceWallet &&
+                        getFractionDigits(sourceWallet.currency) === 0
+                          ? "1000"
+                          : "25.00"
+                      }
+                      value={amount}
+                      onChange={(e) => {
+                        setAmount(e.target.value);
+                        setFormError(null);
+                      }}
+                      className="pr-14 tabular-nums"
+                    />
+                    {sourceWallet && (
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-secondary">
+                        {sourceWallet.currency}
+                      </span>
+                    )}
+                  </div>
+                </FormField>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="description">Description (optional)</Label>
-              <Input
-                id="description"
-                type="text"
-                maxLength={255}
-                placeholder="e.g., Invoice settlement"
-                value={description}
-                onChange={(e) => {
-                  setDescription(e.target.value);
-                  setIdempotencyKey(generateUuid());
-                }}
-              />
-            </div>
+                <FormField
+                  id="description"
+                  label="Description"
+                  description={`${description.length}/255 characters (optional)`}
+                >
+                  <Input
+                    id="description"
+                    type="text"
+                    maxLength={255}
+                    placeholder="e.g., Invoice #1042"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </FormField>
 
-            <Button type="submit" className="w-full" disabled={submitting}>
-              Review Transfer
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={
+                    submitting ||
+                    !sourceWallet ||
+                    Boolean(liveRecipientError) ||
+                    Boolean(liveAmountError)
+                  }
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                  Review Transfer
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <div className="lg:col-span-2">
+            <WalletSummaryPanel
+              wallet={sourceWallet}
+              amount={amount}
+              direction="debit"
+              idempotencyKey={idempotencyKey}
+              notice="Transfers are atomic and double-entry recorded. Cross-currency transfers are rejected by the ledger."
+            />
+          </div>
+        </div>
+      )}
 
       {sourceWallet && (
         <ConfirmationDialog
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title="Confirm Transfer"
-          description="Verify recipient wallet ID and amount before sending."
+          description="Verify the recipient wallet and amount before executing this transfer."
           details={[
-            { label: "Sender Wallet", value: sourceWallet.id, mono: true },
+            { label: "Operation", value: "Wallet Transfer" },
             {
-              label: "Recipient Wallet",
+              label: "From Wallet",
+              value: `${sourceWallet.currency} (${sourceWallet.id})`,
+              mono: true,
+            },
+            {
+              label: "To Wallet",
               value: targetWalletId.trim(),
               mono: true,
             },
-            { label: "Currency", value: sourceWallet.currency },
             {
-              label: "Transfer Amount",
-              value: formatMoney(amount || "0", sourceWallet.currency),
+              label: "Amount",
+              value: formatMoney(amount.trim(), sourceWallet.currency),
             },
-            ...(description.trim()
-              ? [{ label: "Description", value: description.trim() }]
-              : []),
+            { label: "Description", value: description.trim() || "—" },
           ]}
-          confirmLabel="Send Transfer"
+          confirmLabel="Confirm Transfer"
           onConfirm={handleConfirm}
           loading={submitting}
-          warningText="Transfers are atomic and cannot be reversed once settled."
+          warningText="Completed wallet transfers cannot be reversed automatically."
         />
       )}
     </div>
@@ -363,7 +406,17 @@ function TransferContent() {
 
 export default function TransferPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-96 max-w-xl" />}>
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-12 w-56" />
+          <div className="grid gap-6 lg:grid-cols-5">
+            <Skeleton className="h-96 lg:col-span-3" />
+            <Skeleton className="h-64 lg:col-span-2" />
+          </div>
+        </div>
+      }
+    >
       <TransferContent />
     </Suspense>
   );

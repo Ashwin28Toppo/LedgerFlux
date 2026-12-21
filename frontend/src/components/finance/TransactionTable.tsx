@@ -1,8 +1,14 @@
 "use client";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  History,
+} from "lucide-react";
 import { MoneyDisplay } from "@/components/finance/MoneyDisplay";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/finance/StatusBadge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -31,8 +37,8 @@ export function TransactionTable({
   if (loading) {
     return (
       <div className="space-y-2 p-4">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-10 w-full" />
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-11 w-full" />
         ))}
       </div>
     );
@@ -40,12 +46,11 @@ export function TransactionTable({
 
   if (transactions.length === 0) {
     return (
-      <div className="px-4 py-10 text-center">
-        <p className="text-sm font-medium text-primary">No transactions found</p>
-        <p className="mt-1 text-xs text-secondary">
-          Completed deposits, withdrawals, and transfers will appear here.
-        </p>
-      </div>
+      <EmptyState
+        icon={History}
+        title="No transactions found"
+        description="Completed deposits, withdrawals, and transfers matching your criteria will appear here."
+      />
     );
   }
 
@@ -76,11 +81,26 @@ export function TransactionTable({
             <TableRow
               key={tx.transactionId}
               onClick={onSelect ? () => onSelect(tx) : undefined}
-              className={onSelect ? "cursor-pointer" : undefined}
+              tabIndex={onSelect ? 0 : undefined}
+              onKeyDown={
+                onSelect
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelect(tx);
+                      }
+                    }
+                  : undefined
+              }
+              className={
+                onSelect
+                  ? "cursor-pointer focus-visible:outline-none focus-visible:bg-subtle/70"
+                  : undefined
+              }
             >
               <TableCell>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-subtle/60">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-subtle/60">
                     {tx.transactionType === "DEPOSIT" ? (
                       <ArrowDownLeft className="h-3.5 w-3.5 text-emerald" />
                     ) : tx.transactionType === "WITHDRAWAL" ? (
@@ -89,27 +109,32 @@ export function TransactionTable({
                       <ArrowLeftRight className="h-3.5 w-3.5 text-secondary" />
                     )}
                   </span>
-                  <span className="text-xs font-medium text-primary">
-                    {tx.transactionType}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-xs font-medium text-primary">
+                      {tx.transactionType}
+                    </span>
+                    {tx.transactionType === "TRANSFER" && (
+                      <span className="block text-[10px] text-secondary">
+                        {isIncomingTransfer ? "Incoming" : "Outgoing"}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </TableCell>
               <TableCell className="font-mono text-xs text-secondary">
                 {truncateUuid(tx.transactionId, 6)}
               </TableCell>
-              <TableCell className="hidden max-w-[220px] truncate text-xs text-secondary md:table-cell">
+              <TableCell className="hidden max-w-[240px] truncate text-xs text-secondary md:table-cell">
                 {tx.description || "—"}
               </TableCell>
               <TableCell className="text-xs text-secondary whitespace-nowrap">
                 {formatDateTime(tx.occurredAt || tx.createdAt)}
               </TableCell>
               <TableCell>
-                <Badge variant={tx.status === "COMPLETED" ? "success" : "neutral"}>
-                  {tx.status}
-                </Badge>
+                <StatusBadge status={tx.status} />
               </TableCell>
               <TableCell
-                className={`text-right text-sm font-medium whitespace-nowrap ${
+                className={`text-right text-sm font-semibold whitespace-nowrap ${
                   isCredit ? "text-emerald" : "text-primary"
                 }`}
               >

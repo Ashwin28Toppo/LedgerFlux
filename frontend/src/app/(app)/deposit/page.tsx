@@ -3,11 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Info } from "lucide-react";
+import { ArrowDownToLine, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "@/components/finance/ConfirmationDialog";
-import { MoneyDisplay } from "@/components/finance/MoneyDisplay";
 import { TransactionReceiptCard } from "@/components/finance/TransactionReceiptCard";
+import { WalletSummaryPanel } from "@/components/finance/WalletSummaryPanel";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,8 +17,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -33,7 +36,7 @@ import {
   validateTransactionAmount,
 } from "@/lib/money";
 import type { TransactionResponse, WalletResponse } from "@/lib/types/api";
-import { generateUuid } from "@/lib/utils";
+import { generateUuid, truncateUuid } from "@/lib/utils";
 
 function DepositContent() {
   const searchParams = useSearchParams();
@@ -70,7 +73,9 @@ function DepositContent() {
       .catch((err) => {
         if (!active) return;
         toast.error(
-          err instanceof LedgerFluxApiError ? err.message : "Failed to load wallets"
+          err instanceof LedgerFluxApiError
+            ? err.message
+            : "Failed to load wallets"
         );
       })
       .finally(() => {
@@ -123,7 +128,9 @@ function DepositContent() {
         },
         idempotencyKey
       );
-      const updated = await walletApi.getWallet(selectedWallet.id).catch(() => null);
+      const updated = await walletApi
+        .getWallet(selectedWallet.id)
+        .catch(() => null);
       if (updated) {
         setWallets((prev) =>
           prev.map((w) => (w.id === updated.id ? updated : w))
@@ -151,177 +158,172 @@ function DepositContent() {
     setIdempotencyKey(generateUuid());
   };
 
-  if (loadingWallets) {
-    return <Skeleton className="h-80 max-w-xl" />;
-  }
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Deposit Funds"
+        description="Credit an active currency wallet via simulated clearing."
+      />
 
-  if (wallets.length === 0) {
-    return (
-      <Card className="max-w-xl">
-        <CardContent className="py-10 text-center">
-          <p className="text-sm font-medium text-primary">
-            No active wallets available
-          </p>
-          <p className="mt-1 text-xs text-secondary">
-            Create an active wallet before depositing simulated funds.
-          </p>
-          <Button asChild size="sm" className="mt-4">
-            <Link href="/wallets?create=1">Create Wallet</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (receipt) {
-    return (
-      <div className="max-w-xl">
+      {loadingWallets ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Skeleton className="h-80 lg:col-span-3" />
+          <Skeleton className="h-64 lg:col-span-2" />
+        </div>
+      ) : wallets.length === 0 ? (
+        <Card className="max-w-xl">
+          <EmptyState
+            icon={Wallet}
+            title="No active wallets available"
+            description="Create an active currency wallet before making a deposit."
+            action={
+              <Button asChild size="sm">
+                <Link href="/wallets?create=1">
+                  <Plus className="h-3.5 w-3.5" />
+                  Create Wallet
+                </Link>
+              </Button>
+            }
+          />
+        </Card>
+      ) : receipt ? (
         <TransactionReceiptCard
-          title="Simulated Deposit Completed"
+          title="Deposit Completed"
           transaction={receipt.tx}
           updatedWallet={receipt.wallet}
           onReset={handleReset}
           resetLabel="Make Another Deposit"
         />
-      </div>
-    );
-  }
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Card className="lg:col-span-3">
+            <CardHeader>
+              <CardTitle>Deposit Details</CardTitle>
+              <CardDescription>
+                Choose a destination wallet and enter the deposit amount.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {formError && <ErrorState message={formError} className="mb-4" />}
 
-  const precision = selectedWallet
-    ? getFractionDigits(selectedWallet.currency)
-    : 2;
+              <form onSubmit={handleReview} className="space-y-5" noValidate>
+                <FormField id="wallet" label="Destination Wallet" required>
+                  <Select value={walletId} onValueChange={setWalletId}>
+                    <SelectTrigger id="wallet">
+                      <SelectValue placeholder="Select active wallet" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wallets.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.currency} —{" "}
+                          {formatMoney(w.balance, w.currency, {
+                            showCurrencyCode: false,
+                          })}{" "}
+                          ({truncateUuid(w.id, 4)})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
 
-  return (
-    <div className="max-w-xl space-y-4">
-      <div className="flex items-start gap-2.5 rounded-md border border-border bg-subtle/60 px-3.5 py-2.5 text-xs text-secondary">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-emerald" />
-        <span>
-          <strong className="font-medium text-primary">Simulated Funds:</strong>{" "}
-          Deposits in LedgerFlux are simulated for ledger testing and do not represent real bank transfers or card charges.
-        </span>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Add Money</CardTitle>
-          <CardDescription>
-            Credit simulated funds into one of your active wallets
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {formError && (
-            <div className="mb-4 rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-3 py-2 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-              {formError}
-            </div>
-          )}
-
-          <form onSubmit={handleReview} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="wallet">Destination Wallet</Label>
-              <Select
-                value={walletId}
-                onValueChange={(val) => {
-                  setWalletId(val);
-                  setFormError(null);
-                  setIdempotencyKey(generateUuid());
-                }}
-              >
-                <SelectTrigger id="wallet">
-                  <SelectValue placeholder="Select a wallet" />
-                </SelectTrigger>
-                <SelectContent>
-                  {wallets.map((w) => (
-                    <SelectItem key={w.id} value={w.id}>
-                      {w.currency} Wallet — Balance:{" "}
-                      {formatMoney(w.balance, w.currency)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {selectedWallet && (
-                <p className="text-xs text-secondary">
-                  Current balance:{" "}
-                  <MoneyDisplay
-                    amount={selectedWallet.balance}
-                    currency={selectedWallet.currency}
-                    className="text-primary"
-                  />
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="amount">
-                Amount {selectedWallet ? `(${selectedWallet.currency})` : ""}
-              </Label>
-              <div className="relative">
-                <Input
+                <FormField
                   id="amount"
-                  type="text"
-                  inputMode="decimal"
-                  placeholder={precision === 0 ? "1000" : `0.${"0".repeat(precision)}`}
-                  value={amount}
-                  onChange={(e) => {
-                    setAmount(e.target.value);
-                    setFormError(null);
-                    setIdempotencyKey(generateUuid());
-                  }}
-                  aria-invalid={Boolean(liveAmountError || formError)}
-                  className="pr-14 tabular-nums"
-                />
-                {selectedWallet && (
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-secondary">
-                    {selectedWallet.currency}
-                  </span>
-                )}
-              </div>
-              {liveAmountError ? (
-                <p className="text-xs text-[#dc2626]">{liveAmountError}</p>
-              ) : (
-                <p className="text-[11px] text-secondary">
-                  Up to {precision} decimal place{precision === 1 ? "" : "s"} allowed.
-                </p>
-              )}
-            </div>
+                  label="Amount"
+                  required
+                  error={liveAmountError ?? undefined}
+                  description={
+                    selectedWallet
+                      ? `${selectedWallet.currency} supports up to ${getFractionDigits(
+                          selectedWallet.currency
+                        )} decimal places.`
+                      : undefined
+                  }
+                >
+                  <div className="relative">
+                    <Input
+                      id="amount"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder={
+                        selectedWallet &&
+                        getFractionDigits(selectedWallet.currency) === 0
+                          ? "1000"
+                          : "100.00"
+                      }
+                      value={amount}
+                      onChange={(e) => {
+                        setAmount(e.target.value);
+                        setFormError(null);
+                      }}
+                      className="pr-14 tabular-nums"
+                    />
+                    {selectedWallet && (
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-secondary">
+                        {selectedWallet.currency}
+                      </span>
+                    )}
+                  </div>
+                </FormField>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="description">Description (optional)</Label>
-              <Input
-                id="description"
-                type="text"
-                maxLength={255}
-                placeholder="e.g., Initial funding"
-                value={description}
-                onChange={(e) => {
-                  setDescription(e.target.value);
-                  setIdempotencyKey(generateUuid());
-                }}
-              />
-            </div>
+                <FormField
+                  id="description"
+                  label="Description"
+                  description={`${description.length}/255 characters (optional)`}
+                >
+                  <Input
+                    id="description"
+                    type="text"
+                    maxLength={255}
+                    placeholder="e.g., Initial funding"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </FormField>
 
-            <Button type="submit" className="w-full" disabled={submitting}>
-              Review Deposit
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={
+                    submitting || !selectedWallet || Boolean(liveAmountError)
+                  }
+                >
+                  <ArrowDownToLine className="h-4 w-4" />
+                  Review Deposit
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
 
-      {selectedWallet && confirmOpen && !liveAmountError && (
+          <div className="lg:col-span-2">
+            <WalletSummaryPanel
+              wallet={selectedWallet}
+              amount={amount}
+              direction="credit"
+              idempotencyKey={idempotencyKey}
+              notice="Simulated deposit for ledger demonstration. No real bank or card network is charged."
+            />
+          </div>
+        </div>
+      )}
+
+      {selectedWallet && (
         <ConfirmationDialog
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
-          title="Confirm Simulated Deposit"
-          description="Verify the deposit details before submitting."
+          title="Confirm Deposit"
+          description="Review the deposit details before crediting your wallet."
           details={[
-            { label: "Destination Wallet", value: selectedWallet.id, mono: true },
-            { label: "Currency", value: selectedWallet.currency },
+            { label: "Operation", value: "Deposit" },
             {
-              label: "Deposit Amount",
+              label: "Target Wallet",
+              value: `${selectedWallet.currency} (${selectedWallet.id})`,
+              mono: true,
+            },
+            {
+              label: "Amount",
               value: formatMoney(amount.trim(), selectedWallet.currency),
             },
-            ...(description.trim()
-              ? [{ label: "Description", value: description.trim() }]
-              : []),
+            { label: "Description", value: description.trim() || "—" },
           ]}
           confirmLabel="Confirm Deposit"
           onConfirm={handleConfirm}
@@ -334,7 +336,17 @@ function DepositContent() {
 
 export default function DepositPage() {
   return (
-    <Suspense fallback={<Skeleton className="h-80 max-w-xl" />}>
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-12 w-56" />
+          <div className="grid gap-6 lg:grid-cols-5">
+            <Skeleton className="h-80 lg:col-span-3" />
+            <Skeleton className="h-64 lg:col-span-2" />
+          </div>
+        </div>
+      }
+    >
       <DepositContent />
     </Suspense>
   );

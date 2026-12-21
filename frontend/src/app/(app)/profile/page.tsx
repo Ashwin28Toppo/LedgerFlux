@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, Copy, Loader2, LogOut, Shield, UserCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogOut } from "lucide-react";
-import { z } from "zod";
 import { toast } from "sonner";
+import { z } from "zod";
+import { StatusBadge } from "@/components/finance/StatusBadge";
 import { useCurrentUser } from "@/components/layout/AppShell";
-import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,8 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { authApi, LedgerFluxApiError, userApi } from "@/lib/api-client";
 import { formatDateTime } from "@/lib/utils";
@@ -37,6 +38,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const { user, loadingUser, refreshUser } = useCurrentUser();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
 
   const {
     register,
@@ -81,99 +83,171 @@ export default function ProfilePage() {
     }
   };
 
-  if (loadingUser) {
-    return <Skeleton className="h-80 max-w-xl" />;
-  }
+  const copyUserId = async () => {
+    if (!user?.userId) return;
+    try {
+      await navigator.clipboard.writeText(user.userId);
+      setCopiedId(true);
+      toast.success("User ID copied");
+      setTimeout(() => setCopiedId(false), 1800);
+    } catch {
+      toast.error("Failed to copy User ID");
+    }
+  };
+
+  const initials = user?.fullName
+    ? user.fullName
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((n) => n[0]?.toUpperCase())
+        .join("")
+    : "LF";
 
   return (
-    <div className="max-w-xl space-y-6">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div>
-            <CardTitle>Profile Information</CardTitle>
-            <CardDescription>
-              Manage your account display name
-            </CardDescription>
+    <div className="space-y-6">
+      <PageHeader
+        title="Profile & Account"
+        description="View your account identity and manage your display name."
+      />
+
+      {loadingUser ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Skeleton className="h-80 lg:col-span-3" />
+          <Skeleton className="h-56 lg:col-span-2" />
+        </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <Card className="lg:col-span-3">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-soft text-sm font-semibold text-emerald">
+                  {initials}
+                </span>
+                <div>
+                  <CardTitle>Profile Information</CardTitle>
+                  <CardDescription>
+                    Update your display name across LedgerFlux
+                  </CardDescription>
+                </div>
+              </div>
+              {user && <StatusBadge status={user.status} />}
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={handleSubmit(onSubmit)}
+                className="space-y-5"
+                noValidate
+              >
+                <FormField
+                  id="fullName"
+                  label="Full Name"
+                  required
+                  error={errors.fullName?.message}
+                >
+                  <Input
+                    id="fullName"
+                    type="text"
+                    {...register("fullName")}
+                  />
+                </FormField>
+
+                <FormField
+                  id="email"
+                  label="Email Address"
+                  description="Email address is bound to your identity and cannot be changed."
+                >
+                  <Input
+                    id="email"
+                    type="email"
+                    value={user?.email ?? ""}
+                    disabled
+                  />
+                </FormField>
+
+                <Button type="submit" disabled={isSubmitting || !isDirty}>
+                  {isSubmitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <UserCheck className="h-4 w-4" />
+                  )}
+                  {isSubmitting ? "Saving..." : "Save Changes"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <div className="space-y-4 lg:col-span-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Account Metadata</CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="divide-y divide-border text-xs">
+                  <div className="flex items-center justify-between gap-4 px-5 py-3">
+                    <span className="text-secondary">User ID</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[11px] text-primary break-all text-right">
+                        {user?.userId ?? "—"}
+                      </span>
+                      {user?.userId && (
+                        <button
+                          type="button"
+                          onClick={copyUserId}
+                          className="shrink-0 rounded p-0.5 text-secondary hover:bg-subtle hover:text-primary cursor-pointer"
+                          aria-label="Copy User ID"
+                        >
+                          {copiedId ? (
+                            <Check className="h-3.5 w-3.5 text-emerald" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 px-5 py-3">
+                    <span className="text-secondary">Member Since</span>
+                    <span className="font-medium text-primary">
+                      {formatDateTime(user?.createdAt)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-4 px-5 py-3">
+                    <span className="text-secondary">Last Updated</span>
+                    <span className="font-medium text-primary">
+                      {formatDateTime(user?.updatedAt)}
+                    </span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Shield className="h-4 w-4 text-secondary" />
+                  <CardTitle>Session</CardTitle>
+                </div>
+                <CardDescription>
+                  Authentication is secured via an HttpOnly session cookie.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="w-full"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                >
+                  <LogOut className="h-4 w-4" />
+                  {loggingOut ? "Signing out..." : "Sign Out"}
+                </Button>
+              </CardContent>
+            </Card>
           </div>
-          {user && (
-            <Badge variant={user.status === "ACTIVE" ? "success" : "error"}>
-              {user.status}
-            </Badge>
-          )}
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <div className="space-y-1.5">
-              <Label htmlFor="fullName">Full Name</Label>
-              <Input id="fullName" type="text" {...register("fullName")} />
-              {errors.fullName && (
-                <p className="text-xs text-[#dc2626]">
-                  {errors.fullName.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email Address</Label>
-              <Input
-                id="email"
-                type="email"
-                value={user?.email ?? ""}
-                disabled
-              />
-              <p className="text-[11px] text-secondary">
-                Email address is read-only.
-              </p>
-            </div>
-
-            <div className="divide-y divide-border rounded-md border border-border text-xs">
-              <div className="flex items-center justify-between gap-4 px-3 py-2">
-                <span className="text-secondary">User ID</span>
-                <span className="font-mono text-[11px] text-primary break-all text-right">
-                  {user?.userId ?? "—"}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4 px-3 py-2">
-                <span className="text-secondary">Member Since</span>
-                <span className="text-primary">
-                  {formatDateTime(user?.createdAt)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-4 px-3 py-2">
-                <span className="text-secondary">Last Updated</span>
-                <span className="text-primary">
-                  {formatDateTime(user?.updatedAt)}
-                </span>
-              </div>
-            </div>
-
-            <Button type="submit" disabled={isSubmitting || !isDirty}>
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-              {isSubmitting ? "Saving..." : "Save Changes"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Session</CardTitle>
-          <CardDescription>
-            Sign out of your LedgerFlux session on this browser
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={handleLogout}
-            disabled={loggingOut}
-          >
-            <LogOut className="h-4 w-4" />
-            {loggingOut ? "Signing out..." : "Logout"}
-          </Button>
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }

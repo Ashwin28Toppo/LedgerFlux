@@ -1,12 +1,21 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Coins,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Wallet,
+} from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Loader2, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { StatCard } from "@/components/finance/StatCard";
 import { WalletCard } from "@/components/finance/WalletCard";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -15,7 +24,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { FormField } from "@/components/ui/form-field";
 import {
   Select,
   SelectContent,
@@ -90,6 +101,11 @@ function WalletsContent() {
     [ownedCurrencies]
   );
 
+  const activeCount = useMemo(
+    () => wallets.filter((w) => w.status === "ACTIVE").length,
+    [wallets]
+  );
+
   const handleOpenCreate = () => {
     setCreateError(null);
     setSelectedCurrency(availableCurrencies[0]?.code ?? "");
@@ -110,7 +126,9 @@ function WalletsContent() {
     setCreating(true);
     setCreateError(null);
     try {
-      const created = await walletApi.createWallet({ currency: selectedCurrency });
+      const created = await walletApi.createWallet({
+        currency: selectedCurrency,
+      });
       setWallets((prev) => [...prev, created]);
       setCreateOpen(false);
       toast.success(`${created.currency} wallet created`);
@@ -127,81 +145,117 @@ function WalletsContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-primary">
-            My Wallets
-          </h2>
-          <p className="text-xs text-secondary mt-0.5">
-            One wallet per ISO-4217 currency. Click a Wallet ID to copy it for transfers.
-          </p>
-        </div>
-
-        <Button
-          onClick={handleOpenCreate}
-          disabled={availableCurrencies.length === 0 && !loading}
-          size="sm"
-        >
-          <Plus className="h-4 w-4" />
-          Create Wallet
-        </Button>
-      </div>
-
-      {error && (
-        <div className="flex items-center justify-between rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-4 py-3 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={loadWallets}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry
-          </Button>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
-        </div>
-      ) : wallets.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <p className="text-sm font-medium text-primary">No wallets found</p>
-            <p className="mt-1 text-xs text-secondary">
-              Create a wallet in USD, EUR, GBP, or another supported ISO-4217 currency.
-            </p>
-            <Button onClick={handleOpenCreate} size="sm" className="mt-4">
-              <Plus className="h-4 w-4" />
+      <PageHeader
+        title="My Wallets"
+        description="Manage your multi-currency accounts. One wallet is permitted per ISO-4217 currency."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadWallets}
+              disabled={loading}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh
+            </Button>
+            <Button
+              onClick={handleOpenCreate}
+              disabled={availableCurrencies.length === 0 && !loading}
+              size="sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
               Create Wallet
             </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {wallets.map((wallet) => (
-            <WalletCard key={wallet.id} wallet={wallet} />
-          ))}
+          </>
+        }
+      />
+
+      {error && <ErrorState message={error} onRetry={loadWallets} />}
+
+      {loading ? (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+            <Skeleton className="h-24" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Total Wallets"
+              value={wallets.length}
+              sublabel="Multi-currency accounts"
+              icon={Wallet}
+            />
+            <StatCard
+              label="Active Wallets"
+              value={activeCount}
+              sublabel="Ready for deposits & transfers"
+              icon={CheckCircle2}
+              tone="positive"
+            />
+            <StatCard
+              label="Available Currencies"
+              value={availableCurrencies.length}
+              sublabel="Additional ISO-4217 currencies"
+              icon={Coins}
+            />
+          </div>
+
+          {wallets.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={Wallet}
+                title="No wallets found"
+                description="Create a wallet in USD, EUR, GBP, or another supported ISO-4217 currency to begin."
+                action={
+                  <Button onClick={handleOpenCreate} size="sm">
+                    <Plus className="h-3.5 w-3.5" />
+                    Create Wallet
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {wallets.map((wallet) => (
+                <WalletCard key={wallet.id} wallet={wallet} />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      <Dialog open={createOpen} onOpenChange={(next) => !creating && setCreateOpen(next)}>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(next) => !creating && setCreateOpen(next)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Create New Wallet</DialogTitle>
             <DialogDescription>
-              Select an ISO-4217 currency. Duplicate wallets for the same currency are not permitted.
+              Select an ISO-4217 currency. Duplicate wallets for the same
+              currency are not permitted.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleCreateWallet} className="mt-3 space-y-4">
-            {createError && (
-              <div className="rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-3 py-2 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-                {createError}
-              </div>
-            )}
+            {createError && <ErrorState message={createError} />}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="currency">Currency (ISO-4217)</Label>
+            <FormField
+              id="currency"
+              label="Currency (ISO-4217)"
+              description="Wallet currency cannot be changed after creation."
+              required
+            >
               {availableCurrencies.length === 0 ? (
                 <p className="text-xs text-secondary">
                   You already hold wallets for all listed currencies.
@@ -223,7 +277,7 @@ function WalletsContent() {
                   </SelectContent>
                 </Select>
               )}
-            </div>
+            </FormField>
 
             <DialogFooter>
               <Button
@@ -236,7 +290,11 @@ function WalletsContent() {
               </Button>
               <Button
                 type="submit"
-                disabled={creating || availableCurrencies.length === 0 || !selectedCurrency}
+                disabled={
+                  creating ||
+                  availableCurrencies.length === 0 ||
+                  !selectedCurrency
+                }
               >
                 {creating && <Loader2 className="h-4 w-4 animate-spin" />}
                 {creating ? "Creating..." : "Create Wallet"}
@@ -253,9 +311,13 @@ export default function WalletsPage() {
   return (
     <Suspense
       fallback={
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-36" />
-          <Skeleton className="h-36" />
+        <div className="space-y-5">
+          <Skeleton className="h-12 w-64" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+            <Skeleton className="h-44" />
+          </div>
         </div>
       }
     >

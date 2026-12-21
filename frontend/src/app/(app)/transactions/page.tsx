@@ -1,12 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw, Search, X } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { TransactionDetailDialog } from "@/components/finance/TransactionDetailDialog";
 import { TransactionTable } from "@/components/finance/TransactionTable";
 import { useCurrentUser } from "@/components/layout/AppShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -16,8 +25,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { LedgerFluxApiError, transactionApi, walletApi } from "@/lib/api-client";
-import { SUPPORTED_CURRENCIES } from "@/lib/money";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  LedgerFluxApiError,
+  transactionApi,
+  walletApi,
+} from "@/lib/api-client";
+import { compareMoney, SUPPORTED_CURRENCIES } from "@/lib/money";
 import type {
   PagedTransactionResponse,
   TransactionHistoryResponse,
@@ -27,8 +41,13 @@ import type {
 
 const PAGE_SIZE = 20;
 
-export default function TransactionsPage() {
+type PageSortOption = "DATE_DESC" | "DATE_ASC" | "AMOUNT_DESC" | "AMOUNT_ASC";
+
+function TransactionsContent() {
   const { user } = useCurrentUser();
+  const searchParams = useSearchParams();
+  const initialWalletId = searchParams.get("walletId") ?? "ALL";
+
   const [wallets, setWallets] = useState<WalletResponse[]>([]);
   const [data, setData] = useState<PagedTransactionResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,13 +58,14 @@ export default function TransactionsPage() {
   // Backend-supported filter state
   const [typeFilter, setTypeFilter] = useState<string>("ALL");
   const [currencyFilter, setCurrencyFilter] = useState<string>("ALL");
-  const [walletFilter, setWalletFilter] = useState<string>("ALL");
+  const [walletFilter, setWalletFilter] = useState<string>(initialWalletId);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(0);
 
-  // Client-side quick search on the current page
+  // Client-side quick search & sort scoped to the current page
   const [quickSearch, setQuickSearch] = useState("");
+  const [sortBy, setSortBy] = useState<PageSortOption>("DATE_DESC");
 
   useEffect(() => {
     walletApi
@@ -63,8 +83,12 @@ export default function TransactionsPage() {
           typeFilter !== "ALL" ? (typeFilter as TransactionType) : undefined,
         currency: currencyFilter !== "ALL" ? currencyFilter : undefined,
         walletId: walletFilter !== "ALL" ? walletFilter : undefined,
-        from: fromDate ? new Date(`${fromDate}T00:00:00.000Z`).toISOString() : undefined,
-        to: toDate ? new Date(`${toDate}T23:59:59.999Z`).toISOString() : undefined,
+        from: fromDate
+          ? new Date(`${fromDate}T00:00:00.000Z`).toISOString()
+          : undefined,
+        to: toDate
+          ? new Date(`${toDate}T23:59:59.999Z`).toISOString()
+          : undefined,
         page,
         size: PAGE_SIZE,
       });
@@ -135,21 +159,37 @@ export default function TransactionsPage() {
     setFromDate("");
     setToDate("");
     setQuickSearch("");
+    setSortBy("DATE_DESC");
     setPage(0);
   };
 
-  const filteredRows = useMemo(() => {
+  const visibleRows = useMemo(() => {
     const rows = data?.content ?? [];
     const q = quickSearch.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (tx) =>
-        tx.transactionId.toLowerCase().includes(q) ||
-        (tx.description?.toLowerCase().includes(q) ?? false) ||
-        (tx.sourceWalletId?.toLowerCase().includes(q) ?? false) ||
-        (tx.targetWalletId?.toLowerCase().includes(q) ?? false)
-    );
-  }, [data, quickSearch]);
+    const filtered = q
+      ? rows.filter(
+          (tx) =>
+            tx.transactionId.toLowerCase().includes(q) ||
+            (tx.description?.toLowerCase().includes(q) ?? false) ||
+            (tx.sourceWalletId?.toLowerCase().includes(q) ?? false) ||
+            (tx.targetWalletId?.toLowerCase().includes(q) ?? false)
+        )
+      : [...rows];
+
+    filtered.sort((a, b) => {
+      if (sortBy === "AMOUNT_DESC") {
+        return compareMoney(b.amount, a.amount);
+      }
+      if (sortBy === "AMOUNT_ASC") {
+        return compareMoney(a.amount, b.amount);
+      }
+      const timeA = new Date(a.occurredAt || a.createdAt).getTime();
+      const timeB = new Date(b.occurredAt || b.createdAt).getTime();
+      return sortBy === "DATE_ASC" ? timeA - timeB : timeB - timeA;
+    });
+
+    return filtered;
+  }, [data, quickSearch, sortBy]);
 
   const hasFilters =
     typeFilter !== "ALL" ||
@@ -157,29 +197,31 @@ export default function TransactionsPage() {
     walletFilter !== "ALL" ||
     Boolean(fromDate) ||
     Boolean(toDate) ||
-    Boolean(quickSearch);
+    Boolean(quickSearch) ||
+    sortBy !== "DATE_DESC";
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-primary">
-            Transaction History
-          </h2>
-          <p className="text-xs text-secondary mt-0.5">
-            Filter and inspect your completed deposits, withdrawals, and transfers
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={fetchTransactions}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Transaction History"
+        description="Filter, inspect, and audit completed deposits, withdrawals, and wallet transfers."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchTransactions}
+            disabled={loading}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </Button>
+        }
+      />
 
-      {/* Filters */}
+      {/* Server-side Filters & Current-Page Quick Tools */}
       <Card>
-        <CardContent className="p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <CardContent className="p-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1">
               <Label className="text-[11px]">Type</Label>
               <Select
@@ -276,99 +318,138 @@ export default function TransactionsPage() {
                 }}
               />
             </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="quickSearch" className="text-[11px]">
-                Filter Current Page
-              </Label>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary" />
-                <Input
-                  id="quickSearch"
-                  type="text"
-                  placeholder="ID or description"
-                  value={quickSearch}
-                  onChange={(e) => setQuickSearch(e.target.value)}
-                  className="pl-8"
-                />
-              </div>
-            </div>
           </div>
 
-          {hasFilters && (
-            <div className="mt-3 flex justify-end">
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                <X className="h-3.5 w-3.5" />
-                Clear Filters
-              </Button>
+          <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
+              <Input
+                value={quickSearch}
+                onChange={(e) => setQuickSearch(e.target.value)}
+                placeholder="Search current page by Transaction ID, wallet, or description…"
+                className="pl-8"
+                aria-label="Search current page transactions"
+              />
             </div>
-          )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="sortBy"
+                  className="text-[11px] text-secondary whitespace-nowrap"
+                >
+                  Sort page:
+                </Label>
+                <Select
+                  value={sortBy}
+                  onValueChange={(v) => setSortBy(v as PageSortOption)}
+                >
+                  <SelectTrigger id="sortBy" className="h-8 w-40 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DATE_DESC">Newest first</SelectItem>
+                    <SelectItem value="DATE_ASC">Oldest first</SelectItem>
+                    <SelectItem value="AMOUNT_DESC">Highest amount</SelectItem>
+                    <SelectItem value="AMOUNT_ASC">Lowest amount</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {hasFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="h-8 text-xs text-secondary"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Clear
+                </Button>
+              )}
+            </div>
+          </div>
         </CardContent>
       </Card>
 
-      {error && (
-        <div className="flex items-center justify-between rounded-md border border-[#dc2626]/30 bg-[#fee2e2]/60 px-4 py-3 text-xs text-[#b91c1c] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
-          <span>{error}</span>
-          <Button variant="outline" size="sm" onClick={fetchTransactions}>
-            Retry
-          </Button>
-        </div>
-      )}
+      {error && <ErrorState message={error} onRetry={fetchTransactions} />}
 
-      {/* Results Table */}
+      {/* Table */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>
-            {data ? `${data.totalElements} Total Transactions` : "Transactions"}
+            Ledger Records{" "}
+            {data ? `(${data.totalElements.toLocaleString()})` : ""}
           </CardTitle>
           {data && data.totalPages > 0 && (
-            <span className="text-xs text-secondary tabular-nums">
+            <span className="text-xs text-secondary">
               Page {data.page + 1} of {data.totalPages}
             </span>
           )}
         </CardHeader>
-
-        <TransactionTable
-          transactions={filteredRows}
-          currentUserId={user?.userId}
-          loading={loading}
-          onSelect={handleOpenDetail}
-        />
-
-        {data && data.totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-3">
-            <p className="text-xs text-secondary">
-              Showing {filteredRows.length} of {data.totalElements} records
-            </p>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.first || loading}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={data.last || loading}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        )}
+        <CardContent className="p-0">
+          <TransactionTable
+            transactions={visibleRows}
+            currentUserId={user?.userId}
+            loading={loading}
+            onSelect={handleOpenDetail}
+          />
+        </CardContent>
       </Card>
+
+      {/* Pagination */}
+      {data && data.totalPages > 1 && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-secondary">
+            Showing {visibleRows.length} of {data.totalElements} records
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={data.first || loading}
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Previous
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={data.last || loading}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       <TransactionDetailDialog
         transaction={selectedTx}
         open={Boolean(selectedTx)}
-        onOpenChange={(open) => !open && setSelectedTx(null)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedTx(null);
+        }}
       />
     </div>
+  );
+}
+
+export default function TransactionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <Skeleton className="h-12 w-64" />
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-72 w-full" />
+        </div>
+      }
+    >
+      <TransactionsContent />
+    </Suspense>
   );
 }

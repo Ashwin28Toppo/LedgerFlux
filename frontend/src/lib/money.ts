@@ -212,3 +212,28 @@ export function formatMoney(
   const showCode = options?.showCurrencyCode ?? true;
   return showCode ? `${prefix}${groupedInt}${frac} ${code}` : `${prefix}${groupedInt}${frac}`;
 }
+
+/**
+ * Computes the projected wallet balance after a valid credit or debit using BigInt arithmetic.
+ * Returns null if the entered amount is empty or invalid.
+ */
+export function computeProjectedBalance(
+  currentBalance: string | number,
+  rawAmount: string,
+  currency: string,
+  direction: "credit" | "debit"
+): string | null {
+  if (validateMonetaryAmount(rawAmount, currency) !== null) {
+    return null;
+  }
+  const currentScaled = parseDecimalToScaledBigInt(currentBalance);
+  const deltaScaled = parseDecimalToScaledBigInt(rawAmount.trim());
+  const projected =
+    direction === "credit"
+      ? currentScaled + deltaScaled
+      : currentScaled - deltaScaled;
+  if (projected < 0n) {
+    return null;
+  }
+  return scaledBigIntToString(projected, getFractionDigits(currency));
+}
