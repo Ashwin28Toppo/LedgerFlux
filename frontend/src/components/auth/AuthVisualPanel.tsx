@@ -31,7 +31,7 @@ const ROUTING_RAILS = [
 
 export function AuthVisualPanel() {
   return (
-    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#070d19] p-6 xl:p-9 text-slate-100 select-none">
+    <div className="relative flex h-full min-h-0 w-full flex-col justify-between overflow-hidden bg-[#070d19] p-5 text-slate-100 select-none [@media(min-height:820px)]:p-8">
       {/* Atmospheric radial glows */}
       <div
         className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-emerald-500/15 blur-3xl"
@@ -54,7 +54,7 @@ export function AuthVisualPanel() {
       />
 
       {/* Top Brand & Illustrative Preview Label */}
-      <div className="relative z-10 flex items-center justify-between gap-3">
+      <div className="relative z-10 flex shrink-0 items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 text-emerald-400 shadow-sm">
             <Landmark className="h-4 w-4" />
@@ -76,21 +76,21 @@ export function AuthVisualPanel() {
       </div>
 
       {/* Centerpiece: Non-Numeric Decorative Financial Visualization */}
-      <div className="relative z-10 my-auto py-3 xl:py-6">
-        <div className="mb-4 max-w-md xl:mb-6">
-          <h2 className="text-xl font-semibold tracking-tight text-white xl:text-[26px] xl:leading-tight">
+      <div className="relative z-10 my-auto min-h-0 py-2 [@media(min-height:820px)]:py-5">
+        <div className="mb-3 max-w-md [@media(min-height:820px)]:mb-5">
+          <h2 className="text-xl font-semibold tracking-tight text-white [@media(min-height:820px)]:text-[26px] [@media(min-height:820px)]:leading-tight">
             Precision treasury orchestration for modern multi-currency wallets.
           </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-400 xl:mt-2 xl:text-sm">
+          <p className="mt-1 text-xs leading-relaxed text-slate-400 [@media(min-height:820px)]:mt-2 [@media(min-height:820px)]:text-sm">
             Execute idempotent transfers, automate scheduled payouts, and monitor
             real-time liquidity across every currency ledger.
           </p>
         </div>
 
         {/* Visualization Stage */}
-        <div className="relative mx-auto max-w-xl rounded-2xl border border-slate-800/90 bg-slate-900/65 p-4 shadow-2xl backdrop-blur-md xl:p-5">
+        <div className="relative mx-auto max-w-xl rounded-2xl border border-slate-800/90 bg-slate-900/65 p-3.5 shadow-2xl backdrop-blur-md [@media(min-height:820px)]:p-5">
           {/* Top Row: Abstract Liquidity Curve */}
-          <div className="flex items-center justify-between gap-4 border-b border-slate-800/80 pb-3">
+          <div className="flex items-center justify-between gap-4 border-b border-slate-800/80 pb-2.5 [@media(min-height:820px)]:pb-3">
             <div>
               <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
                 Treasury Flow Architecture
@@ -129,8 +129,8 @@ export function AuthVisualPanel() {
           </div>
 
           {/* Middle: Abstract Transaction-Flow SVG Network */}
-          <div className="relative my-3 rounded-xl border border-slate-800/70 bg-slate-950/60 px-3.5 py-2.5 xl:my-3.5 xl:px-4 xl:py-3">
-            <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-slate-500">
+          <div className="relative my-2.5 rounded-xl border border-slate-800/70 bg-slate-950/60 px-3 py-2 [@media(min-height:820px)]:my-3.5 [@media(min-height:820px)]:px-4 [@media(min-height:820px)]:py-3">
+            <div className="mb-1 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-slate-500">
               <span>Multi-Currency Routing</span>
               <span className="font-mono text-emerald-400/90">
                 Active Currency Rails
@@ -139,7 +139,7 @@ export function AuthVisualPanel() {
 
             <svg
               viewBox="0 0 460 96"
-              className="w-full h-auto max-h-24 xl:max-h-28"
+              className="h-auto max-h-20 w-full [@media(min-height:820px)]:max-h-28"
               role="img"
               aria-label="Decorative multi-currency transaction flow visualization"
             >
@@ -274,7 +274,7 @@ export function AuthVisualPanel() {
       </div>
 
       {/* Bottom Trust Strip */}
-      <div className="relative z-10 flex flex-wrap items-center gap-5 border-t border-slate-800/80 pt-3.5 text-[11px] text-slate-400 xl:pt-4 xl:text-xs">
+      <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-5 border-t border-slate-800/80 pt-3 text-[11px] text-slate-400 [@media(min-height:820px)]:pt-4 [@media(min-height:820px)]:text-xs">
         <div className="flex items-center gap-1.5">
           <Lock className="h-3.5 w-3.5 text-emerald-400" />
           <span>HttpOnly Session Security</span>

@@ -64,7 +64,7 @@ function LoginForm() {
 
   return (
     <Card className="shadow-[var(--shadow-elevated)]">
-      <CardHeader className="space-y-1.5 pb-4">
+      <CardHeader className="space-y-1 pb-3 pt-5">
         <CardTitle className="text-lg">Sign in to LedgerFlux</CardTitle>
         <CardDescription>
           Enter your credentials to access your digital wallets
