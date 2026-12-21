@@ -118,16 +118,22 @@ export default function ProfilePage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-5">
-          <Card className="lg:col-span-3">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-soft text-sm font-semibold text-emerald">
+          <Card className="relative overflow-hidden lg:col-span-3">
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-emerald/80 via-emerald/40 to-transparent"
+              aria-hidden="true"
+            />
+            <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 pt-5">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald/25 bg-emerald-soft text-base font-semibold text-emerald">
                   {initials}
                 </span>
-                <div>
-                  <CardTitle>Profile Information</CardTitle>
-                  <CardDescription>
-                    Update your display name across LedgerFlux
+                <div className="min-w-0">
+                  <CardTitle className="truncate text-base">
+                    {user?.fullName ?? "Profile Information"}
+                  </CardTitle>
+                  <CardDescription className="truncate">
+                    {user?.email ?? "Update your display name across LedgerFlux"}
                   </CardDescription>
                 </div>
               </div>

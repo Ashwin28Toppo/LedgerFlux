@@ -41,11 +41,18 @@ export function TransactionReceiptCard({
   };
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-emerald" />
-          <CardTitle>{title}</CardTitle>
+    <Card className="relative max-w-2xl overflow-hidden shadow-[var(--shadow-elevated)]">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald via-emerald/70 to-teal-400"
+        aria-hidden="true"
+      />
+
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2 space-y-0 pt-5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-soft text-emerald">
+            <CheckCircle2 className="h-4 w-4" />
+          </span>
+          <CardTitle className="text-base">{title}</CardTitle>
         </div>
         <div className="flex items-center gap-2">
           {transaction.replayed && (
@@ -54,12 +61,13 @@ export function TransactionReceiptCard({
           <StatusBadge status={transaction.status} />
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-lg border border-border bg-subtle/40 p-4 text-center">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-secondary">
+
+      <CardContent className="space-y-5">
+        <div className="rounded-xl border border-border bg-subtle/40 px-4 py-5 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
             {transaction.transactionType} Amount
           </p>
-          <p className="mt-1 text-2xl font-semibold tracking-tight text-primary">
+          <p className="mt-1.5 text-3xl font-semibold tracking-tight text-primary tabular-nums">
             <MoneyDisplay
               amount={transaction.amount}
               currency={transaction.currency}
@@ -67,9 +75,9 @@ export function TransactionReceiptCard({
           </p>
         </div>
 
-        <div className="divide-y divide-border rounded-lg border border-border text-xs">
-          <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-            <span className="text-secondary">Transaction Reference</span>
+        <div className="divide-y divide-border rounded-xl border border-border text-xs">
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-secondary shrink-0">Transaction Reference</span>
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-mono text-[11px] text-primary break-all text-right">
                 {transaction.transactionId}
@@ -77,7 +85,7 @@ export function TransactionReceiptCard({
               <button
                 type="button"
                 onClick={copyTxId}
-                className="shrink-0 rounded p-0.5 text-secondary transition-colors hover:bg-subtle hover:text-primary cursor-pointer"
+                className="shrink-0 rounded p-1 text-secondary transition-colors hover:bg-subtle hover:text-primary cursor-pointer"
                 aria-label="Copy Transaction ID"
               >
                 {copied ? (
@@ -88,10 +96,13 @@ export function TransactionReceiptCard({
               </button>
             </div>
           </div>
+
           {updatedWallet && (
-            <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-              <span className="text-secondary">Updated Wallet Balance</span>
-              <span className="font-semibold text-emerald">
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span className="text-secondary shrink-0">
+                Updated Wallet Balance
+              </span>
+              <span className="font-semibold text-emerald tabular-nums">
                 <MoneyDisplay
                   amount={updatedWallet.balance}
                   currency={updatedWallet.currency}
@@ -99,23 +110,25 @@ export function TransactionReceiptCard({
               </span>
             </div>
           )}
+
           {transaction.description && (
-            <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-              <span className="text-secondary">Description</span>
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <span className="text-secondary shrink-0">Description</span>
               <span className="text-primary text-right">
                 {transaction.description}
               </span>
             </div>
           )}
-          <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
-            <span className="text-secondary">Timestamp</span>
-            <span className="text-primary">
+
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-secondary shrink-0">Timestamp</span>
+            <span className="text-primary tabular-nums">
               {formatDateTime(transaction.createdAt)}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5 pt-1">
           <Button type="button" onClick={onReset}>
             {resetLabel}
           </Button>

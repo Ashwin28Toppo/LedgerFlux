@@ -19,6 +19,7 @@ import {
 import { ErrorState } from "@/components/ui/error-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { authApi, LedgerFluxApiError } from "@/lib/api-client";
 
 const loginSchema = z.object({
@@ -62,9 +63,9 @@ function LoginForm() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Sign in to LedgerFlux</CardTitle>
+    <Card className="shadow-[var(--shadow-elevated)]">
+      <CardHeader className="space-y-1.5 pb-4">
+        <CardTitle className="text-lg">Sign in to LedgerFlux</CardTitle>
         <CardDescription>
           Enter your credentials to access your digital wallets
         </CardDescription>
@@ -147,9 +148,15 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <Card>
-          <CardContent className="p-6 text-center text-xs text-secondary">
-            Loading...
+        <Card className="shadow-[var(--shadow-elevated)]">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-3.5 w-64" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
           </CardContent>
         </Card>
       }

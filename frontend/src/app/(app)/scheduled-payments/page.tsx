@@ -185,20 +185,20 @@ export default function ScheduledPaymentsPage() {
         </div>
       )}
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>Scheduled Transfers ({totalElements})</CardTitle>
           {totalPages > 0 && (
-            <span className="text-xs text-secondary">
+            <span className="shrink-0 whitespace-nowrap text-xs text-secondary">
               Page {page + 1} of {totalPages}
             </span>
           )}
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="space-y-2 p-4">
+            <div className="space-y-2.5 p-4">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-11 w-full" />
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -214,75 +214,152 @@ export default function ScheduledPaymentsPage() {
                   </Link>
                 </Button>
               }
+              className="m-4"
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Scheduled For</TableHead>
-                  <TableHead>Recipient Wallet</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    Description
-                  </TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Card List (< sm) */}
+              <div className="divide-y divide-border sm:hidden">
                 {items.map((item) => (
-                  <TableRow
+                  <div
                     key={item.id}
                     onClick={() => setSelectedItem(item)}
-                    className="cursor-pointer"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedItem(item);
+                      }
+                    }}
+                    className="space-y-2.5 px-4 py-3.5 transition-colors hover:bg-subtle/50"
                   >
-                    <TableCell className="text-xs text-primary whitespace-nowrap">
-                      {formatDateTime(item.scheduledAt)}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-secondary">
-                      {truncateUuid(item.targetWalletId, 6)}
-                    </TableCell>
-                    <TableCell className="hidden max-w-[220px] truncate text-xs text-secondary md:table-cell">
-                      {item.description || "—"}
-                    </TableCell>
-                    <TableCell className="text-sm font-semibold text-primary whitespace-nowrap">
-                      <MoneyDisplay
-                        amount={item.amount}
-                        currency={item.currency}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={item.status} />
-                    </TableCell>
-                    <TableCell
-                      className="text-right"
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-subtle/70 text-secondary">
+                          <CalendarClock className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-primary">
+                            {item.description || "One-Time Scheduled Transfer"}
+                          </p>
+                          <p className="text-[11px] text-secondary">
+                            {formatDateTime(item.scheduledAt)}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-primary tabular-nums">
+                        <MoneyDisplay
+                          amount={item.amount}
+                          currency={item.currency}
+                        />
+                      </p>
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between gap-2 pt-0.5"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {item.status === "SCHEDULED" ? (
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={item.status} />
+                        <span className="font-mono text-[10px] text-muted">
+                          To {truncateUuid(item.targetWalletId, 4)}
+                        </span>
+                      </div>
+                      {item.status === "SCHEDULED" && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 text-xs text-[#dc2626] hover:text-[#b91c1c]"
+                          className="h-7 px-2 text-xs text-[#dc2626] hover:text-[#b91c1c]"
                           onClick={() => setCancelTarget(item)}
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel
                         </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-secondary"
-                          onClick={() => setSelectedItem(item)}
-                        >
-                          Details
-                        </Button>
                       )}
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop/Tablet Table (>= sm) */}
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Scheduled For</TableHead>
+                      <TableHead>Recipient Wallet</TableHead>
+                      <TableHead className="hidden md:table-cell">
+                        Description
+                      </TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => (
+                      <TableRow
+                        key={item.id}
+                        onClick={() => setSelectedItem(item)}
+                        className="cursor-pointer transition-colors hover:bg-subtle/60"
+                      >
+                        <TableCell className="whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-subtle/60 text-secondary">
+                              <CalendarClock className="h-3.5 w-3.5" />
+                            </span>
+                            <span className="text-xs font-medium text-primary">
+                              {formatDateTime(item.scheduledAt)}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-secondary">
+                          {truncateUuid(item.targetWalletId, 6)}
+                        </TableCell>
+                        <TableCell className="hidden max-w-[220px] truncate text-xs text-secondary md:table-cell">
+                          {item.description || "—"}
+                        </TableCell>
+                        <TableCell className="text-sm font-semibold text-primary whitespace-nowrap tabular-nums">
+                          <MoneyDisplay
+                            amount={item.amount}
+                            currency={item.currency}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={item.status} />
+                        </TableCell>
+                        <TableCell
+                          className="text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {item.status === "SCHEDULED" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-[#dc2626] hover:text-[#b91c1c]"
+                              onClick={() => setCancelTarget(item)}
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              Cancel
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-secondary"
+                              onClick={() => setSelectedItem(item)}
+                            >
+                              Details
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

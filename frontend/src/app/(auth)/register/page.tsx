@@ -70,17 +70,17 @@ export default function RegisterPage() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Create your account</CardTitle>
+    <Card className="shadow-[var(--shadow-elevated)]">
+      <CardHeader className="space-y-1 py-3.5">
+        <CardTitle className="text-base sm:text-lg">Create your account</CardTitle>
         <CardDescription>
           Open a LedgerFlux account to manage multi-currency wallets
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {serverError && <ErrorState message={serverError} className="mb-4" />}
+      <CardContent className="p-4 sm:p-5">
+        {serverError && <ErrorState message={serverError} className="mb-3" />}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
           <FormField
             id="fullName"
             label="Full name"

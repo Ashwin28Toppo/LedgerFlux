@@ -22,6 +22,7 @@ const STATUS_VARIANTS: Record<
   SCHEDULED: "warning",
   FROZEN: "warning",
   PROCESSING: "info",
+  SKIPPED: "neutral",
   FAILED: "error",
   CLOSED: "error",
   DISABLED: "error",

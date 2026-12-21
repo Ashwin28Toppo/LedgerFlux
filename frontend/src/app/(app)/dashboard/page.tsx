@@ -279,11 +279,11 @@ export default function DashboardPage() {
       {/* Financial Overview */}
       {loading ? (
         <div className="space-y-4">
-          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-32 w-full rounded-xl" />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-24 rounded-xl" />
           </div>
         </div>
       ) : (
@@ -383,7 +383,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   href="/scheduled-payments"
-                  className="text-xs font-medium text-emerald hover:underline"
+                  className="shrink-0 whitespace-nowrap text-xs font-medium text-emerald hover:underline"
                 >
                   Manage
                 </Link>
@@ -409,7 +409,7 @@ export default function DashboardPage() {
                         </Link>
                       </Button>
                     }
-                    className="py-8"
+                    className="m-4 py-8"
                   />
                 ) : (
                   <div className="divide-y divide-border">
@@ -479,9 +479,9 @@ export default function DashboardPage() {
 
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
+            <Skeleton className="h-36 rounded-xl" />
+            <Skeleton className="h-36 rounded-xl" />
+            <Skeleton className="h-36 rounded-xl" />
           </div>
         ) : wallets.length === 0 ? (
           <Card>
@@ -497,6 +497,7 @@ export default function DashboardPage() {
                   </Link>
                 </Button>
               }
+              className="m-4"
             />
           </Card>
         ) : (
@@ -519,7 +520,7 @@ export default function DashboardPage() {
           </div>
           <Link
             href="/transactions"
-            className="text-xs font-medium text-emerald hover:underline"
+            className="shrink-0 whitespace-nowrap text-xs font-medium text-emerald hover:underline"
           >
             View all
           </Link>

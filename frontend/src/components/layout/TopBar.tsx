@@ -44,7 +44,7 @@ export function TopBar({ user, onOpenMobileMenu, onLogout }: TopBarProps) {
     : "LF";
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/95 backdrop-blur-xs px-4 lg:px-6">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/90 backdrop-blur-md px-4 lg:px-6 transition-colors">
       <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="ghost"

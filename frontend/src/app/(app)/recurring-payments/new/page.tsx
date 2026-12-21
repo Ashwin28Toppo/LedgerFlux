@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus, Repeat, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "@/components/finance/ConfirmationDialog";
+import { PaymentAmountField } from "@/components/finance/PaymentAmountField";
 import { WalletSummaryPanel } from "@/components/finance/WalletSummaryPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { recurringPaymentApi, toApiError, walletApi } from "@/lib/api-client";
-import { formatMoney, getFractionDigits } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import {
   validateFutureDateTime,
   validateRecipientWalletId,
@@ -244,39 +245,18 @@ export default function CreateRecurringPaymentPage() {
                 </FormField>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField
+                  <PaymentAmountField
                     id="amount"
-                    label="Amount"
-                    required
+                    label="Recurring Amount"
+                    currency={selectedWallet?.currency}
+                    value={amount}
+                    onChange={(val) => {
+                      setAmount(val);
+                      setFormError(null);
+                    }}
                     error={liveAmountError ?? undefined}
-                    description={
-                      selectedWallet
-                        ? `Up to ${getFractionDigits(
-                            selectedWallet.currency
-                          )} decimal places`
-                        : undefined
-                    }
-                  >
-                    <div className="relative">
-                      <Input
-                        id="amount"
-                        type="text"
-                        inputMode="decimal"
-                        value={amount}
-                        onChange={(e) => {
-                          setAmount(e.target.value);
-                          setFormError(null);
-                        }}
-                        placeholder="0.00"
-                        className="pr-14 tabular-nums"
-                      />
-                      {selectedWallet && (
-                        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-secondary">
-                          {selectedWallet.currency}
-                        </span>
-                      )}
-                    </div>
-                  </FormField>
+                    disabled={submitting || !selectedWallet}
+                  />
 
                   <FormField id="frequency" label="Frequency" required>
                     <Select
@@ -285,7 +265,7 @@ export default function CreateRecurringPaymentPage() {
                         setFrequency(v as RecurringFrequency)
                       }
                     >
-                      <SelectTrigger id="frequency">
+                      <SelectTrigger id="frequency" className="h-12">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>

@@ -9,8 +9,8 @@ import {
   X,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { TransactionActivityFeed } from "@/components/finance/TransactionActivityFeed";
 import { TransactionDetailDialog } from "@/components/finance/TransactionDetailDialog";
-import { TransactionTable } from "@/components/finance/TransactionTable";
 import { useCurrentUser } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -321,18 +321,18 @@ function TransactionsContent() {
           </div>
 
           <div className="flex flex-col gap-3 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 max-w-md">
+            <div className="relative w-full sm:flex-1 sm:max-w-md">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted" />
               <Input
                 value={quickSearch}
                 onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Search current page by Transaction ID, wallet, or description…"
+                placeholder="Search current page by ID, wallet, or note…"
                 className="pl-8"
                 aria-label="Search current page transactions"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
               <div className="flex items-center gap-2">
                 <Label
                   htmlFor="sortBy"
@@ -344,7 +344,7 @@ function TransactionsContent() {
                   value={sortBy}
                   onValueChange={(v) => setSortBy(v as PageSortOption)}
                 >
-                  <SelectTrigger id="sortBy" className="h-8 w-40 text-xs">
+                  <SelectTrigger id="sortBy" className="h-8 w-36 text-xs sm:w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -375,24 +375,25 @@ function TransactionsContent() {
 
       {error && <ErrorState message={error} onRetry={fetchTransactions} />}
 
-      {/* Table */}
-      <Card>
+      {/* Activity Feed */}
+      <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>
-            Ledger Records{" "}
+            Activity Feed{" "}
             {data ? `(${data.totalElements.toLocaleString()})` : ""}
           </CardTitle>
           {data && data.totalPages > 0 && (
-            <span className="text-xs text-secondary">
+            <span className="shrink-0 whitespace-nowrap text-xs text-secondary">
               Page {data.page + 1} of {data.totalPages}
             </span>
           )}
         </CardHeader>
         <CardContent className="p-0">
-          <TransactionTable
+          <TransactionActivityFeed
             transactions={visibleRows}
             currentUserId={user?.userId}
             loading={loading}
+            groupByDate={sortBy === "DATE_DESC" || sortBy === "DATE_ASC"}
             onSelect={handleOpenDetail}
           />
         </CardContent>

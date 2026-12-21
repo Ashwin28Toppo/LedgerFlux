@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -42,19 +42,24 @@ export function ConfirmationDialog({
 }: ConfirmationDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !loading && onOpenChange(next)}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald/25 bg-emerald-soft text-emerald">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <DialogTitle>{title}</DialogTitle>
+          </div>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="mt-3 space-y-2 rounded-md border border-border bg-subtle/40 p-3">
+        <div className="mt-2 divide-y divide-border rounded-xl border border-border bg-subtle/35">
           {details.map((item) => (
             <div
               key={item.label}
-              className="flex items-start justify-between gap-4 text-xs"
+              className="flex items-start justify-between gap-4 px-3.5 py-2.5 text-xs"
             >
-              <span className="text-secondary shrink-0">{item.label}</span>
+              <span className="shrink-0 text-secondary">{item.label}</span>
               <span
                 className={`text-right font-medium text-primary break-all ${
                   item.mono ? "font-mono text-[11px]" : "tabular-nums"
@@ -67,13 +72,13 @@ export function ConfirmationDialog({
         </div>
 
         {warningText && (
-          <div className="mt-3 flex items-start gap-2 rounded-md border border-[#d97706]/30 bg-[#fef3c7]/60 px-3 py-2 text-xs text-[#92400e] dark:bg-[#d97706]/10 dark:text-[#fbbf24]">
+          <div className="mt-2 flex items-start gap-2 rounded-lg border border-[#d97706]/30 bg-[#fef3c7]/60 px-3 py-2.5 text-xs text-[#92400e] dark:bg-[#d97706]/10 dark:text-[#fbbf24]">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>{warningText}</span>
           </div>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="mt-2">
           <Button
             type="button"
             variant="outline"

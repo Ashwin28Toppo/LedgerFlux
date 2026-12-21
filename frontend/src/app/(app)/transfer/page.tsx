@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "@/components/finance/ConfirmationDialog";
+import { PaymentAmountField } from "@/components/finance/PaymentAmountField";
 import { TransactionReceiptCard } from "@/components/finance/TransactionReceiptCard";
 import { WalletSummaryPanel } from "@/components/finance/WalletSummaryPanel";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -32,7 +33,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LedgerFluxApiError, walletApi } from "@/lib/api-client";
 import {
   formatMoney,
-  getFractionDigits,
   validateTransactionAmount,
 } from "@/lib/money";
 import { validateRecipientWalletId } from "@/lib/scheduled-payment-validation";
@@ -287,44 +287,23 @@ function TransferContent() {
                   />
                 </FormField>
 
-                <FormField
+                <PaymentAmountField
                   id="amount"
-                  label="Amount"
-                  required
+                  label="Transfer Amount"
+                  currency={sourceWallet?.currency}
+                  value={amount}
+                  onChange={(val) => {
+                    setAmount(val);
+                    setFormError(null);
+                  }}
                   error={liveAmountError ?? undefined}
-                  description={
-                    sourceWallet
-                      ? `${sourceWallet.currency} supports up to ${getFractionDigits(
-                          sourceWallet.currency
-                        )} decimal places.`
-                      : undefined
-                  }
-                >
-                  <div className="relative">
-                    <Input
-                      id="amount"
-                      type="text"
-                      inputMode="decimal"
-                      placeholder={
-                        sourceWallet &&
-                        getFractionDigits(sourceWallet.currency) === 0
-                          ? "1000"
-                          : "25.00"
-                      }
-                      value={amount}
-                      onChange={(e) => {
-                        setAmount(e.target.value);
-                        setFormError(null);
-                      }}
-                      className="pr-14 tabular-nums"
-                    />
-                    {sourceWallet && (
-                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold text-secondary">
-                        {sourceWallet.currency}
-                      </span>
-                    )}
-                  </div>
-                </FormField>
+                  availableBalance={sourceWallet?.balance}
+                  onUseMax={(maxStr) => {
+                    setAmount(maxStr);
+                    setFormError(null);
+                  }}
+                  disabled={submitting || !sourceWallet}
+                />
 
                 <FormField
                   id="description"
@@ -343,6 +322,7 @@ function TransferContent() {
 
                 <Button
                   type="submit"
+                  size="lg"
                   className="w-full"
                   disabled={
                     submitting ||

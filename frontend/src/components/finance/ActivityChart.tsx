@@ -77,13 +77,13 @@ export function ActivityChart({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border border-border bg-subtle/60 p-0.5 text-[11px] font-medium">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-subtle/60 p-0.5 text-[11px] font-medium">
             <button
               type="button"
               onClick={() => setViewMode("volume")}
               className={cn(
-                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                "rounded-md px-2.5 py-1 transition-all duration-150 cursor-pointer",
                 viewMode === "volume"
                   ? "bg-surface text-primary shadow-2xs"
                   : "text-secondary hover:text-primary"
@@ -95,7 +95,7 @@ export function ActivityChart({
               type="button"
               onClick={() => setViewMode("net")}
               className={cn(
-                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                "rounded-md px-2.5 py-1 transition-all duration-150 cursor-pointer",
                 viewMode === "net"
                   ? "bg-surface text-primary shadow-2xs"
                   : "text-secondary hover:text-primary"
@@ -131,10 +131,10 @@ export function ActivityChart({
             icon={BarChart3}
             title="No cash-flow data yet"
             description="Daily inflow, outflow, and net trend charts will appear once transactions are recorded."
-            className="h-60 py-6"
+            className="h-64 py-6"
           />
         ) : (
-          <div className="h-60 w-full">
+          <div className="h-64 w-full min-w-0 sm:h-72">
             <ResponsiveContainer width="100%" height="100%">
               {viewMode === "volume" ? (
                 <BarChart data={chartData} barGap={4}>
@@ -153,13 +153,15 @@ export function ActivityChart({
                     tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                     axisLine={false}
                     tickLine={false}
-                    width={54}
+                    width={52}
                   />
                   <Tooltip
+                    cursor={{ fill: "var(--bg-subtle)", opacity: 0.45 }}
                     contentStyle={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      borderRadius: "8px",
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-strong)",
+                      borderRadius: "10px",
+                      boxShadow: "var(--shadow-elevated)",
                       fontSize: "12px",
                       color: "var(--text-primary)",
                     }}
@@ -170,20 +172,34 @@ export function ActivityChart({
                   <Bar
                     dataKey="inflow"
                     name={`Inflow (${activeCurrency})`}
-                    fill="#059669"
+                    fill="var(--accent-primary)"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />
                   <Bar
                     dataKey="outflow"
                     name={`Outflow (${activeCurrency})`}
-                    fill="#64748b"
+                    fill="var(--text-secondary)"
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />
                 </BarChart>
               ) : (
                 <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id="netAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="0%"
+                        stopColor="var(--accent-primary)"
+                        stopOpacity={0.28}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="var(--accent-primary)"
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -199,13 +215,14 @@ export function ActivityChart({
                     tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                     axisLine={false}
                     tickLine={false}
-                    width={54}
+                    width={52}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "var(--bg-surface)",
-                      borderColor: "var(--border-subtle)",
-                      borderRadius: "8px",
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-strong)",
+                      borderRadius: "10px",
+                      boxShadow: "var(--shadow-elevated)",
                       fontSize: "12px",
                       color: "var(--text-primary)",
                     }}
@@ -217,10 +234,9 @@ export function ActivityChart({
                     type="monotone"
                     dataKey="net"
                     name={`Net Cash Flow (${activeCurrency})`}
-                    stroke="#059669"
+                    stroke="var(--accent-primary)"
                     strokeWidth={2}
-                    fill="#059669"
-                    fillOpacity={0.14}
+                    fill="url(#netAreaGrad)"
                   />
                 </AreaChart>
               )}

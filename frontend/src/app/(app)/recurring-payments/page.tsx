@@ -184,20 +184,20 @@ export default function RecurringPaymentsPage() {
         </div>
       )}
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>Recurring Schedules ({totalElements})</CardTitle>
           {totalPages > 0 && (
-            <span className="text-xs text-secondary">
+            <span className="shrink-0 whitespace-nowrap text-xs text-secondary">
               Page {page + 1} of {totalPages}
             </span>
           )}
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="space-y-2 p-4">
+            <div className="space-y-2.5 p-4">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-11 w-full" />
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -213,79 +213,178 @@ export default function RecurringPaymentsPage() {
                   </Link>
                 </Button>
               }
+              className="m-4"
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Frequency</TableHead>
-                  <TableHead>Recipient Wallet</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Next Execution</TableHead>
-                  <TableHead className="hidden md:table-cell">Runs</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Card List (< sm) */}
+              <div className="divide-y divide-border sm:hidden">
                 {items.map((item) => (
-                  <TableRow
+                  <div
                     key={item.id}
                     onClick={() => setSelectedItem(item)}
-                    className="cursor-pointer"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedItem(item);
+                      }
+                    }}
+                    className="space-y-2.5 px-4 py-3.5 transition-colors hover:bg-subtle/50"
                   >
-                    <TableCell>
-                      <Badge variant="neutral">{item.frequency}</Badge>
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-secondary">
-                      {truncateUuid(item.targetWalletId, 6)}
-                    </TableCell>
-                    <TableCell className="text-sm font-semibold text-primary whitespace-nowrap">
-                      <MoneyDisplay
-                        amount={item.amount}
-                        currency={item.currency}
-                      />
-                    </TableCell>
-                    <TableCell className="text-xs text-secondary whitespace-nowrap">
-                      {item.nextExecutionAt
-                        ? formatDateTime(item.nextExecutionAt)
-                        : "—"}
-                    </TableCell>
-                    <TableCell className="hidden text-xs text-secondary tabular-nums md:table-cell">
-                      {item.occurrenceCount}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge status={item.status} />
-                    </TableCell>
-                    <TableCell
-                      className="text-right"
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                            item.status === "ACTIVE"
+                              ? "border-emerald/25 bg-emerald-soft text-emerald"
+                              : "border-border bg-subtle/70 text-secondary"
+                          }`}
+                        >
+                          <Repeat className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant="neutral">{item.frequency}</Badge>
+                            <span className="text-[10px] text-secondary tabular-nums">
+                              {item.occurrenceCount} runs
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11px] text-secondary">
+                            Next:{" "}
+                            {item.nextExecutionAt
+                              ? formatDateTime(item.nextExecutionAt)
+                              : "—"}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold text-primary tabular-nums">
+                        <MoneyDisplay
+                          amount={item.amount}
+                          currency={item.currency}
+                        />
+                      </p>
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between gap-2 pt-0.5"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {item.status === "ACTIVE" ? (
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={item.status} />
+                        <span className="font-mono text-[10px] text-muted">
+                          To {truncateUuid(item.targetWalletId, 4)}
+                        </span>
+                      </div>
+                      {item.status === "ACTIVE" && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 text-xs text-[#dc2626] hover:text-[#b91c1c]"
+                          className="h-7 px-2 text-xs text-[#dc2626] hover:text-[#b91c1c]"
                           onClick={() => setCancelTarget(item)}
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel
                         </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-secondary"
-                          onClick={() => setSelectedItem(item)}
-                        >
-                          Details
-                        </Button>
                       )}
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop/Tablet Table (>= sm) */}
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Frequency</TableHead>
+                      <TableHead>Recipient Wallet</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Next Execution</TableHead>
+                      <TableHead className="hidden lg:table-cell">
+                        End Date
+                      </TableHead>
+                      <TableHead className="hidden md:table-cell">Runs</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => (
+                      <TableRow
+                        key={item.id}
+                        onClick={() => setSelectedItem(item)}
+                        className="cursor-pointer transition-colors hover:bg-subtle/60"
+                      >
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${
+                                item.status === "ACTIVE"
+                                  ? "border-emerald/25 bg-emerald-soft text-emerald"
+                                  : "border-border bg-subtle/60 text-secondary"
+                              }`}
+                            >
+                              <Repeat className="h-3.5 w-3.5" />
+                            </span>
+                            <Badge variant="neutral">{item.frequency}</Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-secondary">
+                          {truncateUuid(item.targetWalletId, 6)}
+                        </TableCell>
+                        <TableCell className="text-sm font-semibold text-primary whitespace-nowrap tabular-nums">
+                          <MoneyDisplay
+                            amount={item.amount}
+                            currency={item.currency}
+                          />
+                        </TableCell>
+                        <TableCell className="text-xs text-secondary whitespace-nowrap">
+                          {item.nextExecutionAt
+                            ? formatDateTime(item.nextExecutionAt)
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-secondary whitespace-nowrap lg:table-cell">
+                          {item.endAt ? formatDateTime(item.endAt) : "No end date"}
+                        </TableCell>
+                        <TableCell className="hidden text-xs text-secondary tabular-nums md:table-cell">
+                          {item.occurrenceCount}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge status={item.status} />
+                        </TableCell>
+                        <TableCell
+                          className="text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {item.status === "ACTIVE" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-[#dc2626] hover:text-[#b91c1c]"
+                              onClick={() => setCancelTarget(item)}
+                            >
+                              <XCircle className="h-3.5 w-3.5" />
+                              Cancel
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-secondary"
+                              onClick={() => setSelectedItem(item)}
+                            >
+                              Details
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

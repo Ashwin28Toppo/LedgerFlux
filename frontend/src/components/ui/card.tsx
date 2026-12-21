@@ -8,7 +8,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-surface text-primary shadow-2xs",
+        "rounded-xl border border-border bg-surface text-primary shadow-[var(--shadow-card)] transition-colors duration-150",
         className
       )}
       {...props}
@@ -22,7 +22,10 @@ export function CardHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col space-y-1 px-5 py-4 border-b border-border", className)}
+      className={cn(
+        "flex flex-col space-y-1 px-5 py-4 border-b border-border",
+        className
+      )}
       {...props}
     />
   );
@@ -45,7 +48,7 @@ export function CardDescription({
   ...props
 }: React.HTMLAttributes<HTMLParagraphElement>) {
   return (
-    <p className={cn("text-xs text-secondary", className)} {...props} />
+    <p className={cn("text-xs text-secondary leading-relaxed", className)} {...props} />
   );
 }
 

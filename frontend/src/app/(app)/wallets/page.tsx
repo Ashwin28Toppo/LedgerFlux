@@ -2,8 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CheckCircle2,
-  Coins,
+  Globe2,
   Loader2,
   Plus,
   RefreshCw,
@@ -11,7 +10,6 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { StatCard } from "@/components/finance/StatCard";
 import { WalletCard } from "@/components/finance/WalletCard";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -174,64 +172,92 @@ function WalletsContent() {
       {error && <ErrorState message={error} onRetry={loadWallets} />}
 
       {loading ? (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-            <Skeleton className="h-24" />
-          </div>
+        <div className="space-y-4">
+          <Skeleton className="h-11 w-full rounded-xl" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
+            <Skeleton className="h-56 rounded-xl" />
+            <Skeleton className="h-56 rounded-xl" />
+            <Skeleton className="h-56 rounded-xl" />
           </div>
         </div>
+      ) : wallets.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Wallet}
+            title="No wallets found"
+            description="Create a wallet in USD, EUR, GBP, or another supported ISO-4217 currency to begin."
+            action={
+              <Button onClick={handleOpenCreate} size="sm">
+                <Plus className="h-3.5 w-3.5" />
+                Create Wallet
+              </Button>
+            }
+            className="m-4"
+          />
+        </Card>
       ) : (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <StatCard
-              label="Total Wallets"
-              value={wallets.length}
-              sublabel="Multi-currency accounts"
-              icon={Wallet}
-            />
-            <StatCard
-              label="Active Wallets"
-              value={activeCount}
-              sublabel="Ready for deposits & transfers"
-              icon={CheckCircle2}
-              tone="positive"
-            />
-            <StatCard
-              label="Available Currencies"
-              value={availableCurrencies.length}
-              sublabel="Additional ISO-4217 currencies"
-              icon={Coins}
-            />
-          </div>
+        <div className="space-y-5">
+          {/* Compact Multi-Currency Coverage Bar (replaces repetitive KPI cards) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-[var(--shadow-card)]">
+            <div className="flex items-center gap-2.5 text-xs text-secondary">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-emerald/25 bg-emerald-soft text-emerald">
+                <Globe2 className="h-3.5 w-3.5" />
+              </span>
+              <span>
+                <strong className="font-semibold text-primary">
+                  {activeCount}
+                </strong>{" "}
+                active {activeCount === 1 ? "account" : "accounts"} ·{" "}
+                <strong className="font-semibold text-primary">
+                  {availableCurrencies.length}
+                </strong>{" "}
+                additional currencies available
+              </span>
+            </div>
 
-          {wallets.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={Wallet}
-                title="No wallets found"
-                description="Create a wallet in USD, EUR, GBP, or another supported ISO-4217 currency to begin."
-                action={
-                  <Button onClick={handleOpenCreate} size="sm">
-                    <Plus className="h-3.5 w-3.5" />
-                    Create Wallet
-                  </Button>
-                }
-              />
-            </Card>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {wallets.map((wallet) => (
-                <WalletCard key={wallet.id} wallet={wallet} />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {wallets.map((w) => (
+                <span
+                  key={w.id}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-subtle/60 px-2 py-0.5 text-[11px] font-semibold text-primary"
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      w.status === "ACTIVE" ? "bg-emerald" : "bg-muted"
+                    }`}
+                  />
+                  {w.currency}
+                </span>
               ))}
             </div>
-          )}
-        </>
+          </div>
+
+          {/* Multi-Currency Wallet Grid */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {wallets.map((wallet) => (
+              <WalletCard key={wallet.id} wallet={wallet} />
+            ))}
+
+            {availableCurrencies.length > 0 && (
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="group flex min-h-[210px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong/80 bg-subtle/20 p-6 text-center transition-all duration-150 hover:border-emerald/60 hover:bg-emerald-soft/25 cursor-pointer"
+              >
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-secondary transition-colors group-hover:border-emerald/30 group-hover:text-emerald">
+                  <Plus className="h-5 w-5" />
+                </div>
+                <p className="text-sm font-semibold text-primary">
+                  Add Currency Account
+                </p>
+                <p className="mt-1 max-w-[220px] text-xs text-secondary">
+                  Open another ISO-4217 wallet ({availableCurrencies.slice(0, 3).map((c) => c.code).join(", ")}
+                  {availableCurrencies.length > 3 ? "…" : ""})
+                </p>
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       <Dialog
@@ -314,9 +340,9 @@ export default function WalletsPage() {
         <div className="space-y-5">
           <Skeleton className="h-12 w-64" />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
-            <Skeleton className="h-44" />
+            <Skeleton className="h-56 rounded-xl" />
+            <Skeleton className="h-56 rounded-xl" />
+            <Skeleton className="h-56 rounded-xl" />
           </div>
         </div>
       }

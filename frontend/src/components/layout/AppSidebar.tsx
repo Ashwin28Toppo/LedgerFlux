@@ -90,7 +90,7 @@ export function AppSidebar({
 
       {/* Grouped Navigation */}
       <nav
-        className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
+        className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
         aria-label="Main navigation"
       >
         {NAV_SECTIONS.map((section) => (
@@ -116,13 +116,13 @@ export function AppSidebar({
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
                     className={cn(
-                      "group relative flex items-center rounded-md text-[13px] font-medium transition-colors",
+                      "group relative flex items-center rounded-md text-[13px] font-medium transition-all duration-150",
                       collapsed
                         ? "justify-center px-2 py-2.5"
                         : "gap-3 px-2.5 py-2",
                       active
-                        ? "bg-sidebar-active text-white"
-                        : "text-slate-400 hover:bg-sidebar-hover/70 hover:text-slate-100"
+                        ? "bg-sidebar-active text-white shadow-2xs"
+                        : "text-slate-400 hover:bg-sidebar-hover/75 hover:text-slate-100"
                     )}
                   >
                     {active && (

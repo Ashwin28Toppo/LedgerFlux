@@ -205,20 +205,20 @@ export default function ExecutionHistoryPage() {
         </div>
       )}
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>Payment Occurrences ({totalElements})</CardTitle>
           {totalPages > 0 && (
-            <span className="text-xs text-secondary">
+            <span className="shrink-0 whitespace-nowrap text-xs text-secondary">
               Page {page + 1} of {totalPages}
             </span>
           )}
         </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="space-y-2 p-4">
+            <div className="space-y-2.5 p-4">
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-11 w-full" />
+                <Skeleton key={i} className="h-12 w-full rounded-lg" />
               ))}
             </div>
           ) : items.length === 0 ? (
@@ -226,83 +226,142 @@ export default function ExecutionHistoryPage() {
               icon={ClipboardList}
               title="No execution attempts found"
               description="Execution records will appear here once scheduled or recurring payments are due."
+              className="m-4"
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Type</TableHead>
-                  <TableHead>Scheduled For</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="hidden md:table-cell">
-                    Outcome / Failure Reason
-                  </TableHead>
-                  <TableHead className="text-right">Details</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile Card List (< sm) */}
+              <div className="divide-y divide-border sm:hidden">
                 {items.map((item) => {
                   const isFailed = item.status === "FAILED";
                   return (
-                    <TableRow
+                    <div
                       key={item.id}
                       onClick={() => setSelectedAttempt(item)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedAttempt(item);
+                        }
+                      }}
                       className={
                         isFailed
-                          ? "cursor-pointer bg-[#fee2e2]/20 hover:bg-[#fee2e2]/35 dark:bg-[#dc2626]/5 dark:hover:bg-[#dc2626]/10"
-                          : "cursor-pointer"
+                          ? "space-y-2 bg-[#fee2e2]/20 px-4 py-3.5 transition-colors hover:bg-[#fee2e2]/35 dark:bg-[#dc2626]/5"
+                          : "space-y-2 px-4 py-3.5 transition-colors hover:bg-subtle/50"
                       }
                     >
-                      <TableCell>
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
                           <Badge variant="neutral">
                             {item.paymentKind === "RECURRING_PAYMENT"
                               ? `Recurring #${item.occurrenceNumber}`
                               : "Scheduled"}
                           </Badge>
+                          <p className="text-[11px] text-secondary">
+                            {formatDateTime(item.scheduledFor)}
+                          </p>
                         </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-primary whitespace-nowrap">
-                        {formatDateTime(item.scheduledFor)}
-                      </TableCell>
-                      <TableCell className="text-sm font-semibold text-primary whitespace-nowrap">
-                        <MoneyDisplay
-                          amount={item.amount}
-                          currency={item.currency}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={item.status} />
-                      </TableCell>
-                      <TableCell className="hidden max-w-[280px] truncate text-xs md:table-cell">
-                        {isFailed ? (
-                          <span className="font-medium text-[#dc2626] dark:text-[#f87171]">
-                            {item.failureCode ? `${item.failureCode}: ` : ""}
-                            {item.failureReason || "Execution failed"}
-                          </span>
-                        ) : item.ledgerTransactionId ? (
-                          <span className="font-mono text-[11px] text-secondary">
-                            Tx {truncateUuid(item.ledgerTransactionId, 6)}
-                          </span>
-                        ) : (
-                          <span className="text-secondary">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-xs text-secondary"
-                        >
-                          Inspect
-                        </Button>
-                      </TableCell>
-                    </TableRow>
+                        <div className="text-right shrink-0 space-y-1">
+                          <p className="text-sm font-semibold text-primary tabular-nums">
+                            <MoneyDisplay
+                              amount={item.amount}
+                              currency={item.currency}
+                            />
+                          </p>
+                          <StatusBadge status={item.status} />
+                        </div>
+                      </div>
+
+                      {isFailed && (
+                        <p className="rounded-md border border-[#dc2626]/20 bg-[#fee2e2]/40 px-2.5 py-1.5 text-[11px] font-medium text-[#dc2626] dark:bg-[#dc2626]/10 dark:text-[#f87171]">
+                          {item.failureReason ||
+                            "This payment attempt could not be completed."}
+                        </p>
+                      )}
+                    </div>
                   );
                 })}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop/Tablet Table (>= sm) */}
+              <div className="hidden sm:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Type</TableHead>
+                      <TableHead>Scheduled For</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="hidden md:table-cell">
+                        Outcome
+                      </TableHead>
+                      <TableHead className="text-right">Details</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => {
+                      const isFailed = item.status === "FAILED";
+                      return (
+                        <TableRow
+                          key={item.id}
+                          onClick={() => setSelectedAttempt(item)}
+                          className={
+                            isFailed
+                              ? "cursor-pointer bg-[#fee2e2]/20 hover:bg-[#fee2e2]/35 dark:bg-[#dc2626]/5 dark:hover:bg-[#dc2626]/10"
+                              : "cursor-pointer transition-colors hover:bg-subtle/60"
+                          }
+                        >
+                          <TableCell>
+                            <Badge variant="neutral">
+                              {item.paymentKind === "RECURRING_PAYMENT"
+                                ? `Recurring #${item.occurrenceNumber}`
+                                : "Scheduled"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs text-primary whitespace-nowrap">
+                            {formatDateTime(item.scheduledFor)}
+                          </TableCell>
+                          <TableCell className="text-sm font-semibold text-primary whitespace-nowrap tabular-nums">
+                            <MoneyDisplay
+                              amount={item.amount}
+                              currency={item.currency}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge status={item.status} />
+                          </TableCell>
+                          <TableCell className="hidden max-w-[280px] truncate text-xs md:table-cell">
+                            {isFailed ? (
+                              <span className="font-medium text-[#dc2626] dark:text-[#f87171]">
+                                {item.failureReason ||
+                                  "Payment attempt could not be completed"}
+                              </span>
+                            ) : item.ledgerTransactionId ? (
+                              <span className="font-mono text-[11px] text-secondary">
+                                Tx {truncateUuid(item.ledgerTransactionId, 6)}
+                              </span>
+                            ) : (
+                              <span className="text-secondary">—</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs text-secondary"
+                            >
+                              Inspect
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

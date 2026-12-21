@@ -117,11 +117,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+              className="fixed inset-0 bg-slate-950/65 backdrop-blur-xs transition-opacity"
               onClick={() => setMobileMenuOpen(false)}
               aria-hidden="true"
             />
-            <div className="relative z-10 flex h-full">
+            <div className="relative z-10 flex h-full max-w-[85vw]">
               <AppSidebar
                 user={user}
                 onLogout={handleLogout}
@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="ml-2 mt-3 flex h-8 w-8 items-center justify-center rounded-md bg-surface text-primary shadow-sm cursor-pointer"
+                className="ml-2 mt-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary shadow-sm transition-colors hover:bg-subtle cursor-pointer"
                 aria-label="Close navigation menu"
               >
                 <X className="h-4 w-4" />

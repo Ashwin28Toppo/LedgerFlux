@@ -3,6 +3,7 @@
 :root {
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-sidebar: #0f172a;
   --bg-sidebar-hover: #1e293b;
@@ -18,13 +19,14 @@
   --status-success: #059669;
   --status-error: #dc2626;
   --status-warning: #d97706;
-  --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --shadow-elevated: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px 0 rgba(15, 23, 42, 0.04), 0 1px 3px 0 rgba(15, 23, 42, 0.02);
+  --shadow-elevated: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
 }
 
 .dark {
   --bg-canvas: #0b1120;
   --bg-surface: #111827;
+  --bg-elevated: #172033;
   --bg-subtle: #1e293b;
   --bg-sidebar: #090d16;
   --bg-sidebar-hover: #162032;
@@ -36,17 +38,18 @@
   --border-strong: #334155;
   --accent-primary: #10b981;
   --accent-primary-hover: #059669;
-  --accent-primary-soft: rgba(16, 185, 129, 0.12);
+  --accent-primary-soft: rgba(16, 185, 129, 0.14);
   --status-success: #10b981;
   --status-error: #ef4444;
   --status-warning: #f59e0b;
-  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-elevated: 0 6px 16px -4px rgba(0, 0, 0, 0.4);
+  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.02);
+  --shadow-elevated: 0 12px 28px -6px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
 }
 
 @theme inline {
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
   --color-subtle: var(--bg-subtle);
   --color-sidebar: var(--bg-sidebar);
   --color-sidebar-hover: var(--bg-sidebar-hover);
@@ -74,4 +77,83 @@ body {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbar for sidebar navigation without hiding items */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.4);
+}
+
+/* Shimmer loading skeleton */
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle) 25%,
+    color-mix(in srgb, var(--bg-subtle) 70%, var(--bg-surface) 30%) 50%,
+    var(--bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Subtle transaction flow pulse for auth visualization */
+@keyframes flow-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.animate-flow-pulse {
+  animation: flow-pulse 3.2s ease-in-out infinite;
+}
+
+.animate-flow-dash {
+  animation: flow-dash 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer,
+  .animate-flow-pulse,
+  .animate-flow-dash {
+    animation: none;
+  }
 }
